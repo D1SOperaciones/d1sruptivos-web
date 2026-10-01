@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { expectNoHorizontalOverflow } from "./helpers";
 
 // Keep in sync with web/src/lib/contact.ts (WHATSAPP_NUMBER / messages).
@@ -148,5 +149,22 @@ test.describe("floating WhatsApp button does not cover CTAs at 375x812", () => {
 
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(whatsappButton(page)).toBeVisible();
+  });
+});
+
+test.describe("floating WhatsApp button with the consent banner open", () => {
+  test.use({ consent: null });
+
+  test("sits above the first-visit consent banner, never behind it", async ({ page }) => {
+    await page.goto("/");
+    const banner = page.locator("[aria-labelledby]").filter({ hasText: /cookies/i }).first();
+    await expect(banner).toBeVisible();
+    const button = page.getByRole("link", { name: "Escríbenos por WhatsApp" });
+    await expect(button).toBeVisible();
+    const [b, w] = await Promise.all([banner.boundingBox(), button.boundingBox()]);
+    expect(b && w).toBeTruthy();
+    const overlaps =
+      w!.x < b!.x + b!.width && w!.x + w!.width > b!.x && w!.y < b!.y + b!.height && w!.y + w!.height > b!.y;
+    expect(overlaps, "WhatsApp button overlaps the consent banner").toBe(false);
   });
 });
