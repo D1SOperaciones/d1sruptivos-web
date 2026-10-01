@@ -15,6 +15,9 @@
  *     least one real channel succeeded            -> 200 | 502
  * 11. Prospect confirmation, scheduled with `after()` (never blocks/fails
  *     the response), at most 2 per recipient / 24 h (anti email-bombing).
+ * 12. Meta Conversions API `Lead`, scheduled with `after()`: once per key
+ *     (only on the request that claimed it), only if a real channel took
+ *     the lead AND the visitor granted marketing consent (lib/quote/meta-capi.ts).
  *
  * Errors returned to the client are generic; provider details only go to
  * server logs (redacted, see lib/quote/log.ts).
@@ -34,13 +37,15 @@ import { sendConfirmationEmail, sendInternalEmail } from "@/lib/quote/email";
 import { jsonError, jsonOk, isAllowedOrigin, readBodyWithLimit } from "@/lib/quote/http";
 import { claimSubmission, completeSubmission, releaseSubmission } from "@/lib/quote/idempotency";
 import { describeError, logQuote, redactQuote } from "@/lib/quote/log";
+import { prepareMetaLead } from "@/lib/quote/meta-capi";
 import { checkRateLimit, getClientIp } from "@/lib/quote/rate-limit";
 import { TURNSTILE_ACTION, allowedTurnstileHostnames, verifyTurnstile } from "@/lib/quote/turnstile";
 
 /**
  * Hard ceiling (seconds) for this function, `after()` work included. Normal
  * worst case is ~15 s (rate limit 2 s + Turnstile 5 s + Redis + Resend / GHL
- * 5 s); the Resend SDK has no timeout of its own, so this bounds a hung call.
+ * 5 s; the Meta CAPI call runs in `after()` with its own 3 s timeout, in
+ * parallel with the confirmation email); the Resend SDK has no timeout of its own, so this bounds a hung call.
  */
 export const maxDuration = 30;
 
@@ -232,6 +237,20 @@ export async function POST(request: NextRequest): Promise<Response> {
       }
     });
   }
+
+  // Only the request that claimed the key gets here (duplicates returned
+  // above), so the CAPI Lead goes out at most once per idempotency key.
+  const metaLead = prepareMetaLead({
+    request,
+    quote,
+    claim,
+    delivered: emailOk || crmOk,
+    ip,
+    submittedAt,
+    eventSourceUrl: `${SITE_URL}/cotizar`,
+    strict: config.strict,
+  });
+  if (metaLead.send) after(metaLead.run);
 
   if (simulated && !config.strict) {
     logQuote("info", "SIMULATED delivery (fallback mode, nothing real was sent for missing providers)", {
