@@ -6,7 +6,7 @@ import StatusScreen, {
 } from "@/components/StatusScreen";
 
 export const metadata: Metadata = {
-  title: "Página no encontrada — D1SRUPTIVOS",
+  title: "Página no encontrada",
   description: "La página que buscas no existe o cambió de lugar.",
   // No `robots` here: Next.js injects <meta name="robots" content="noindex">
   // on every 404 response; declaring it again would duplicate the tag.
