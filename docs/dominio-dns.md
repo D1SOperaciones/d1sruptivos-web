@@ -2,7 +2,7 @@
 
 Guía para Armando (dueño de la cuenta de Namecheap). Objetivo de la tarjeta:
 
-> El dominio carga con HTTPS, la otra variante redirige y no queda ningún `tu-dominio.com` en el repo.
+> El dominio carga con HTTPS, la otra variante redirige y no queda ningún dominio de ejemplo en el código (resuelto en `web/src/lib/site.ts`).
 
 - **Dominio canónico:** `https://www.d1sruptivos.com` (con www).
 - **Apex** `d1sruptivos.com` → redirige permanente (308/301) a `https://www.d1sruptivos.com`.
