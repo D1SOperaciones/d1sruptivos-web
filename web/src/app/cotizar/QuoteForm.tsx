@@ -386,6 +386,7 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
           type="submit"
           disabled={submitting}
           aria-describedby="quote-privacy-note"
+          data-whatsapp-avoid
           className="glow-cta w-full shrink-0 rounded-full bg-primary px-8 py-3.5 text-sm font-semibold text-white hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
           {submitting ? "Enviando..." : status === "error" ? "Reintentar envío" : "Enviar solicitud"}

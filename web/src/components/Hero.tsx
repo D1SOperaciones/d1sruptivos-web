@@ -80,6 +80,7 @@ export default function Hero() {
           <div className="mt-10 flex flex-col gap-4 sm:flex-row">
             <Link
               href="/cotizar"
+              data-whatsapp-avoid
               className="glow-cta group rounded-full bg-primary px-8 py-3.5 text-sm font-semibold text-white hover:scale-105"
             >
               Cotiza tu proyecto

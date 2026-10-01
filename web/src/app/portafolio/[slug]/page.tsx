@@ -312,6 +312,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
           <Reveal delay={100}>
             <Link
               href="/cotizar"
+              data-whatsapp-avoid
               className="glow-cta mt-8 inline-flex rounded-full bg-primary px-10 py-4 text-sm font-semibold text-white hover:scale-105"
             >
               Cotiza tu proyecto

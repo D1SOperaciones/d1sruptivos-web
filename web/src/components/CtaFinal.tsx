@@ -24,6 +24,7 @@ export default function CtaFinal() {
         <Reveal delay={200}>
           <Link
             href="/cotizar"
+            data-whatsapp-avoid
             className="glow-cta mt-10 inline-flex rounded-full bg-primary px-10 py-4 text-sm font-semibold text-white hover:scale-105"
           >
             Comenzar proyecto

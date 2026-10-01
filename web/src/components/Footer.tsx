@@ -99,6 +99,7 @@ export default function Footer() {
 
             <Link
               href="/cotizar"
+              data-whatsapp-avoid
               className="glow-cta mt-5 inline-flex rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:scale-105"
             >
               Comenzar proyecto
@@ -142,7 +143,7 @@ export default function Footer() {
             <span className="font-semibold text-primary">D1SRUPTIVOS</span>.{" "}
             {new Date().getFullYear()}.
           </p>
-          <ul className="flex gap-5">
+          <ul data-whatsapp-avoid className="flex gap-5">
             {legalLinks.map((link) => (
               <li key={link.href}>
                 <Link href={link.href} className="transition-colors hover:text-white">
