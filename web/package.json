@@ -14,9 +14,12 @@
     "scan:placeholders": "node scripts/scan-placeholders.mjs"
   },
   "dependencies": {
+    "@react-email/components": "^1.0.12",
     "next": "16.3.4",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "resend": "^6.31.0",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

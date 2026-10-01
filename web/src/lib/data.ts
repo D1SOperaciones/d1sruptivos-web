@@ -371,3 +371,12 @@ export const serviceOptions = [
   "Estrategia de contenido con IA",
   "Desarrollo web",
 ];
+
+/** Budget ranges offered in the /cotizar form (optional field). */
+export const budgetRanges = [
+  "Menos de $15,000 MXN",
+  "$15,000 - $35,000 MXN",
+  "$35,000 - $75,000 MXN",
+  "Más de $75,000 MXN",
+  "Prefiero platicarlo primero",
+];
