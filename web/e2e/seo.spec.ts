@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { caseStudies } from "../src/lib/data";
+import { serializeJsonLd } from "../src/lib/json-ld";
 
 /** Every indexable or public route that must expose its own SEO metadata. */
 const ROUTES = [
@@ -132,6 +133,60 @@ test.describe("SEO metadata", () => {
       const icon = await request.get(path);
       expect(icon.status(), path).toBe(200);
       expect(icon.headers()["content-type"], path).toMatch(/^image\//);
+    }
+  });
+
+  test("serializeJsonLd escapes < so content cannot close the script tag", () => {
+    const malicious = "</script><script>alert(1)</script>";
+    const serialized = serializeJsonLd({
+      "@context": "https://schema.org",
+      "@graph": [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: malicious }] }],
+    });
+    expect(serialized).not.toContain("<");
+    const parsed = JSON.parse(serialized) as { "@graph": { itemListElement: { name: string }[] }[] };
+    expect(parsed["@graph"][0].itemListElement[0].name).toBe(malicious);
+  });
+
+  test("JSON-LD is valid JSON with the expected schema.org nodes", async ({ page }) => {
+    const expectations: { route: string; types: string[] }[] = [
+      { route: "/", types: ["Organization", "WebSite"] },
+      ...caseStudies.map((project) => ({
+        route: `/portafolio/${project.slug}`,
+        types: ["CreativeWork", "BreadcrumbList"],
+      })),
+    ];
+
+    for (const { route, types } of expectations) {
+      await page.goto(route);
+      const blocks = await page
+        .locator('script[type="application/ld+json"]')
+        .evaluateAll((scripts) => scripts.map((script) => script.textContent ?? ""));
+      expect(blocks.length, `${route}: JSON-LD blocks`).toBeGreaterThan(0);
+
+      const nodes: Record<string, unknown>[] = [];
+      for (const block of blocks) {
+        expect(block, `${route}: raw "<" must be escaped`).not.toContain("<");
+        const data = JSON.parse(block) as {
+          "@context"?: string;
+          "@graph"?: Record<string, unknown>[];
+        };
+        expect(data["@context"], route).toBe("https://schema.org");
+        nodes.push(...(data["@graph"] ?? [data]));
+      }
+
+      expect(nodes.map((node) => node["@type"]), route).toEqual(types);
+      for (const node of nodes) {
+        if (node["@type"] === "Organization" || node["@type"] === "WebSite") {
+          expect(node.name, route).toBe("D1SRUPTIVOS");
+          expect(String(node.url), route).toMatch(/^https?:\/\//);
+        }
+        if (node["@type"] === "CreativeWork") {
+          expect(node.name, route).toBeTruthy();
+          expect(node.description, route).toBeTruthy();
+          expect(node.creator, route).toMatchObject({ name: "D1SRUPTIVOS" });
+          expect(normalizedPath(String(node.url)), route).toBe(route);
+        }
+      }
     }
   });
 
