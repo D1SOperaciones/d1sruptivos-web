@@ -18,10 +18,13 @@ Cómo funciona el envío del formulario de cotización, qué cuentas hay que cre
 2. Genera una clave de idempotencia (UUID v4) **una vez por formulario** y la reutiliza en cada reintento.
 3. `POST /api/quote` con `Content-Type: application/json`. El servidor:
    1. Exige `application/json` (415) y mismo origen si viene `Origin` (403).
-   2. Lee como máximo 16 KB (413) y exige JSON válido (400).
-   3. Valida con el mismo schema, en modo estricto: claves desconocidas → 400; errores por campo → 400 con `fieldErrors` en español.
-   4. Revisa la configuración. Producción sin correo configurado → 503.
-   5. "Reclama" la clave de idempotencia (ver sección 5).
+   2. Rate limit: 5 peticiones por hora por IP (429 con `Retry-After`).
+   3. Lee como máximo 16 KB (413) y exige JSON válido (400).
+   4. Valida con el mismo schema, en modo estricto: claves desconocidas → 400; errores por campo → 400 con `fieldErrors` en español.
+   5. Honeypot lleno o envío en menos de 3 s desde que cargó el formulario → 400 genérico (sin enviar nada).
+   6. Revisa la configuración. Producción sin correo o sin Turnstile → 503.
+   7. Verifica el token de Turnstile con Cloudflare (400 si es inválido/vacío; 503 si Cloudflare no responde).
+   8. "Reclama" la clave de idempotencia (ver sección 5).
    6. Envía **en paralelo** el correo interno y el lead a GHL (timeout de 5 s). El lead se da por capturado si **al menos uno** de los dos canales reales funcionó. Si fallan ambos → 502 y el usuario puede reintentar.
    7. Programa el correo de confirmación con `after()` de Next.js: se envía después de responder y, si falla, solo se registra (el lead ya está capturado).
 4. La UI muestra: `Enviando...` (botón deshabilitado) → éxito, o un aviso de error con el botón `Reintentar envío`.
@@ -36,14 +39,16 @@ Cómo funciona el envío del formulario de cotización, qué cuentas hay que cre
 | Código | `error` | Cuándo |
 | --- | --- | --- |
 | 200 | (`ok: true`) | Lead capturado. `simulated: true` en modo sin llaves; `duplicate: true` si la clave ya se procesó. |
-| 400 | `validation_failed` / `invalid_request` | Schema inválido, JSON roto, claves extra, UTF-8 inválido. |
+| 400 | `validation_failed` / `invalid_request` | Schema inválido, JSON roto, claves extra, UTF-8 inválido, honeypot lleno, envío demasiado rápido. |
+| 400 | `verification_failed` | Token de Turnstile vacío, inválido, vencido o reutilizado. |
+| 429 | `rate_limited` | Más de 5 peticiones en una hora desde la misma IP. |
 | 403 | `forbidden_origin` | `Origin` de otro dominio. |
 | 405 | — | Cualquier método que no sea `POST`. |
 | 409 | `in_progress` | Otra petición con la misma clave aún se está procesando. |
 | 413 | `payload_too_large` | Cuerpo > 16 KB. |
 | 415 | `unsupported_media_type` | No es `application/json`. |
 | 502 | `delivery_failed` | Fallaron el correo interno y el CRM. |
-| 503 | `service_unavailable` | Producción sin configuración de correo. |
+| 503 | `service_unavailable` | Producción sin configuración de correo o de Turnstile; Cloudflare no responde. |
 
 Los mensajes al cliente son genéricos; los detalles del proveedor solo van al log del servidor.
 
@@ -128,12 +133,16 @@ Project → Settings → Environment Variables (detalle completo en `web/.env.ex
 | `QUOTE_FROM_EMAIL` | No | Obligatoria | Si hay `RESEND_API_KEY` | Armando |
 | `QUOTE_TO_EMAIL` | No | Obligatoria | Si hay `RESEND_API_KEY` | Armando |
 | `GHL_WEBHOOK_URL` | Sí | Muy recomendada | No (crearía contactos reales) | Armando |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | No (pública) | Obligatoria | No (usa la de prueba) | Armando |
+| `TURNSTILE_SECRET_KEY` | Sí | Obligatoria | No (usa la de prueba) | Armando |
+| `UPSTASH_REDIS_REST_URL` | No | Muy recomendada | Opcional | Armando |
+| `UPSTASH_REDIS_REST_TOKEN` | Sí | Muy recomendada | Opcional | Armando |
 
 Ninguna lleva `NEXT_PUBLIC_`. Después de cargarlas hay que **redeploy** para que la función las tome.
 
 Comportamiento por entorno:
 
-- **Production** (`VERCEL_ENV=production`): sin las 3 de correo → 503 + log `[quote] MISCONFIGURED`. Sin `GHL_WEBHOOK_URL` → los correos salen, pero cada envío registra un error `CRM disabled in production`.
+- **Production** (`VERCEL_ENV=production`): sin las 3 de correo o sin `TURNSTILE_SECRET_KEY` real → 503 + log `[quote] MISCONFIGURED`. Sin `GHL_WEBHOOK_URL` → los correos salen, pero cada envío registra un error `CRM disabled in production`. Sin Upstash → funciona con límite en memoria y cada envío registra un error.
 - **Preview / local**: lo que falte se simula y la respuesta lleva `simulated: true` (la UI muestra una nota de "modo de prueba").
 
 ---
@@ -141,8 +150,37 @@ Comportamiento por entorno:
 ## 5. Idempotencia (sin base de datos)
 
 - El navegador genera un UUID v4 por formulario y lo reutiliza en cada reintento (doble clic, reintento tras error, red lenta).
-- El servidor guarda el estado de cada clave en memoria con TTL de 24 h: `pending` mientras procesa, `done` al terminar. Si llega otra vez una clave `done` responde 200 `duplicate: true` sin enviar nada; si está `pending` responde 409; si el envío falló, la libera para permitir el reintento.
-- Límite: la memoria es por instancia de la función de Vercel (best effort). La segunda red de seguridad es la idempotencia de Resend (24 h, global), que evita correos duplicados aunque el reintento caiga en otra instancia. El webhook de GHL no tiene idempotencia propia: en el peor caso (reintento en otra instancia tras una respuesta perdida) GHL recibiría el mismo `reference` dos veces; el workflow de "Create/Update Contact" deduplica por email/teléfono.
+- El servidor guarda el estado de cada clave en Upstash Redis si está configurado (`SET NX`, compartido entre instancias) o, si no, en memoria, con TTL de 24 h: `pending` mientras procesa, `done` al terminar. Si llega otra vez una clave `done` responde 200 `duplicate: true` sin enviar nada; si está `pending` responde 409; si el envío falló, la libera para permitir el reintento.
+- Límite sin Upstash: la memoria es por instancia de la función de Vercel (best effort). La segunda red de seguridad es la idempotencia de Resend (24 h, global), que evita correos duplicados aunque el reintento caiga en otra instancia. El webhook de GHL no tiene idempotencia propia: en el peor caso (reintento en otra instancia tras una respuesta perdida) GHL recibiría el mismo `reference` dos veces; el workflow de "Create/Update Contact" deduplica por email/teléfono.
+
+---
+
+## 5b. Antispam
+
+| Capa | Dónde | Qué hace | Si falta la cuenta |
+| --- | --- | --- | --- |
+| Cloudflare Turnstile | `cotizar/TurnstileWidget.tsx` + `lib/quote/turnstile.ts` | Widget "Managed" (oscuro, en español, `action=quote`). El script solo se carga en `/cotizar`. El servidor valida el token con `siteverify` (timeout 5 s), rechaza tokens de otra `action` y los tokens son de un solo uso (la UI pide uno nuevo tras cada error). | Local/Preview: claves de prueba oficiales de Cloudflare (siempre pasan; el widget muestra "Solo para pruebas"). Producción: **falla cerrado** (503). |
+| Honeypot | Campo `website` en `QuoteForm.tsx` | Fuera de pantalla, `aria-hidden`, `tabIndex=-1`, `autocomplete=off`. Si llega con texto → 400 genérico. | — |
+| Tiempo mínimo | `elapsedMs` (medido en el navegador) | Menos de 3 s desde que cargó el formulario → 400 genérico. Es una señal débil (falsificable por un bot que haga POST directo); el filtro fuerte es Turnstile. | — |
+| Rate limit | `lib/quote/rate-limit.ts` | 5 peticiones/hora por IP (ventana deslizante). La IP se guarda como hash SHA-256 truncado. 429 + `Retry-After`; la UI muestra un mensaje amable. | Sin Upstash: limitador en memoria por instancia. En producción sigue funcionando y registra un error en cada envío. Si Upstash falla o tarda > 2 s: **falla abierto** (permite) y registra error. |
+
+**Decisión fail-closed / fail-open** (para revisión de `security-engineer`):
+
+- Sin Turnstile en producción → **cerrado** (503). Sin él, el endpoint sería un relay abierto que manda correos de confirmación desde nuestro dominio a cualquier dirección.
+- Sin Upstash en producción → **abierto con error ruidoso**. Turnstile ya bloquea a los bots; bloquear a todos los prospectos porque falta Redis costaría leads reales por una ganancia marginal. El limitador en memoria sigue limitando ráfagas que caen en la misma instancia.
+
+### Crear Turnstile (Pendiente humano)
+
+1. Cloudflare Dashboard (la cuenta no necesita tener el DNS en Cloudflare) → **Turnstile → Add widget**.
+2. Nombre `d1sruptivos-cotizar`; hostnames `www.d1sruptivos.com` y `d1sruptivos.com`; modo **Managed**; pre-clearance: No.
+3. Copiar **Site Key** → `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y **Secret Key** → `TURNSTILE_SECRET_KEY` (solo Production) y redeploy.
+4. Si se agrega una CSP en el futuro: permitir `https://challenges.cloudflare.com` en `script-src` y `frame-src`.
+
+### Crear Upstash (Pendiente humano)
+
+1. <https://console.upstash.com> → **Create Database** (Redis), región `us-east-1` (cerca de las funciones de Vercel), plan gratuito.
+2. En la pestaña **REST API** copiar `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` a Vercel (Production) y redeploy.
+3. Las claves usan el prefijo `d1s:quote:` (`rl` para el rate limit, `idem` para la idempotencia).
 
 ---
 
@@ -165,8 +203,9 @@ Prueba local sin llaves (no envía nada):
 cd web
 npm run build && npm run start -- -p 3300
 curl -s -X POST http://localhost:3300/api/quote -H "Content-Type: application/json" \
-  -d '{"name":"Prueba","company":"QA","email":"qa@example.com","phone":"+52 81 0000 0000","services":["Desarrollo web"],"budget":"","message":"Hola","idempotencyKey":"3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e"}'
+  -d '{"name":"Prueba","company":"QA","email":"qa@example.com","phone":"+52 81 0000 0000","services":["Desarrollo web"],"budget":"","message":"Hola","idempotencyKey":"3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e","turnstileToken":"XXXX.DUMMY.TOKEN.XXXX","website":"","elapsedMs":9000}'
 # -> {"ok":true,"simulated":true}
+# (con "website":"spam" -> 400; sin turnstileToken -> 400; la 6.a petición en una hora -> 429)
 ```
 
 Tests automáticos: `npm run test:e2e` (incluye `e2e/quote-form.spec.ts` con el endpoint mockeado y `e2e/quote-api.spec.ts` contra el endpoint real en modo sin llaves). **No tengas llaves reales en `web/.env.local` al correr los tests.**
