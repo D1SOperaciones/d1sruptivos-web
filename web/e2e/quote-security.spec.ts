@@ -128,7 +128,7 @@ test.describe("quote config: Turnstile test secret on Vercel deployments", () =>
   test("Preview with real providers and a real secret works", () => {
     process.env.VERCEL_ENV = "preview";
     withEmail();
-    process.env.TURNSTILE_SECRET_KEY = "0x4AAAAAAAdummyRealLookingSecret";
+    process.env.TURNSTILE_SECRET_KEY = "dummy-non-test-secret-for-unit-test";
     const res = resolveQuoteConfig();
     expect(res.ok).toBe(true);
   });
