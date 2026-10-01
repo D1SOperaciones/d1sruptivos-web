@@ -194,8 +194,13 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
           !!data && typeof data === "object" && "simulated" in data && data.simulated === true,
         );
         setStatus("success");
-        // Conversion: selected options only, never personal data.
-        track("generate_lead", { services: parsed.data.services, budget: parsed.data.budget });
+        // Conversion: selected options only, never personal data. The
+        // idempotency key doubles as the Meta event_id (Pixel/CAPI dedup).
+        track(
+          "generate_lead",
+          { services: parsed.data.services, budget: parsed.data.budget },
+          { eventId: idempotencyKeyRef.current ?? undefined },
+        );
         return;
       }
 
