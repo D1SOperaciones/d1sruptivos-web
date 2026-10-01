@@ -5,6 +5,7 @@ import Services from "@/components/Services";
 import Portfolio from "@/components/Portfolio";
 import Testimonials from "@/components/Testimonials";
 import CtaFinal from "@/components/CtaFinal";
+import { homeJsonLd, JsonLd } from "@/lib/json-ld";
 import { buildPageMetadata, DEFAULT_DESCRIPTION, DEFAULT_TITLE } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -18,6 +19,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default function Home() {
   return (
     <>
+      <JsonLd data={homeJsonLd()} />
       <Hero />
       <About />
       <Services />
