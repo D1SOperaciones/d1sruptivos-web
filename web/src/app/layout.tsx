@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { SITE_URL } from "@/lib/site";
@@ -7,6 +7,7 @@ import {
   DEFAULT_TITLE,
   SITE_LOCALE,
   SITE_NAME,
+  BRAND_BG_DARK,
   TITLE_TEMPLATE,
 } from "@/lib/seo";
 import { fontVariables } from "@/lib/fonts";
@@ -23,9 +24,6 @@ export const metadata: Metadata = {
   },
   description: DEFAULT_DESCRIPTION,
   applicationName: SITE_NAME,
-  icons: {
-    icon: "/isotipo.png",
-  },
   openGraph: {
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
@@ -38,6 +36,13 @@ export const metadata: Metadata = {
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
   },
+};
+
+// Icons come from the file conventions (app/favicon.ico, icon.tsx,
+// apple-icon.tsx) and the manifest from app/manifest.ts.
+
+export const viewport: Viewport = {
+  themeColor: BRAND_BG_DARK,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
