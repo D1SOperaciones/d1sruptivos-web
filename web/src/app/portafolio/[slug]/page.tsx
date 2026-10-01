@@ -1,0 +1,396 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import Reveal from "@/components/Reveal";
+import Tag from "@/components/Tag";
+import PlaceholderPhoto from "@/components/PlaceholderPhoto";
+import StatBadge from "@/components/StatBadge";
+import CaseStudyTimeline from "@/components/CaseStudyTimeline";
+import { caseStudies, tagLabels } from "@/lib/data";
+
+interface PageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export function generateStaticParams() {
+  return caseStudies.map((project) => ({ slug: project.slug }));
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const project = caseStudies.find((c) => c.slug === slug);
+  if (!project) return {};
+
+  return {
+    title: `${project.client} — Casos de éxito D1SRUPTIVOS`,
+    description: project.description,
+  };
+}
+
+export default async function CaseStudyPage({ params }: PageProps) {
+  const { slug } = await params;
+  const index = caseStudies.findIndex((c) => c.slug === slug);
+  if (index === -1) notFound();
+
+  const project = caseStudies[index];
+  const prev = caseStudies[(index - 1 + caseStudies.length) % caseStudies.length];
+  const next = caseStudies[(index + 1) % caseStudies.length];
+  const extraImages = project.extraImages ?? [];
+
+  return (
+    <>
+      <section className="relative overflow-hidden bg-bg-dark px-6 pt-12 pb-16 sm:pt-16">
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(45% 40% at 15% 0%, rgba(0,0,255,0.3) 0%, rgba(0,0,255,0) 70%)",
+          }}
+        />
+
+        <div className="relative mx-auto max-w-5xl">
+          <Reveal>
+            <Link
+              href="/#portafolio"
+              className="inline-flex items-center gap-2 text-sm font-medium text-white/60 transition-colors hover:text-white"
+            >
+              ← Volver al portafolio
+            </Link>
+          </Reveal>
+
+          <Reveal delay={80}>
+            <p className="mt-8 text-xs font-semibold tracking-widest text-primary uppercase">
+              {project.industry}
+            </p>
+            <h1 className="mt-3 text-balance font-heading text-4xl leading-[1.05] font-bold uppercase sm:text-5xl md:text-6xl">
+              {project.headline}
+            </h1>
+            <p className="mt-5 max-w-2xl text-lg text-white/70">
+              {project.description}
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2">
+              {project.tags.map((tag) => (
+                <Tag key={tag}>{tag}</Tag>
+              ))}
+            </div>
+
+            {(project.location || project.website || project.clientSince) && (
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/60">
+                {project.location && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <LocationPinIcon className="shrink-0 text-primary" />
+                    {project.location}
+                  </span>
+                )}
+                {project.clientSince && (
+                  <span>Cliente D1SRUPTIVOS desde {project.clientSince}</span>
+                )}
+                {project.website && (
+                  <a
+                    href={project.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-primary transition-colors hover:text-white"
+                  >
+                    Visitar sitio real
+                    <span aria-hidden>↗</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="bg-bg-dark px-6 pb-20">
+        <Reveal>
+          <div
+            className="relative mx-auto flex aspect-video max-w-5xl items-center justify-center overflow-hidden rounded-3xl"
+            style={{ backgroundColor: project.brandColor }}
+          >
+            {project.logo ? (
+              <Image
+                src={project.logo}
+                alt={`Logo de ${project.client}`}
+                width={280}
+                height={280}
+                unoptimized={project.logo.endsWith(".svg")}
+                className={`h-auto max-h-28 w-auto max-w-[50%] object-contain sm:max-h-36 ${
+                  project.brandLogoTreatment === "white"
+                    ? "brightness-0 invert"
+                    : project.brandLogoTreatment === "black"
+                      ? "brightness-0"
+                      : ""
+                }`}
+                priority
+              />
+            ) : (
+              <span className="font-heading text-2xl font-bold uppercase text-white/50">
+                {project.client}
+              </span>
+            )}
+          </div>
+        </Reveal>
+      </section>
+
+      <section className="relative overflow-hidden bg-bg-light px-6 py-24 text-[#1a1a1a]">
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid-invert" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(40% 40% at 90% 10%, rgba(0,0,255,0.1) 0%, rgba(0,0,255,0) 70%)",
+          }}
+        />
+
+        {project.stats && (
+          <Reveal>
+            <div className="relative mx-auto mb-16 grid max-w-3xl gap-4 sm:grid-cols-3">
+              {project.stats.map((stat) => (
+                <StatBadge key={stat.label} value={stat.value} label={stat.label} />
+              ))}
+            </div>
+          </Reveal>
+        )}
+
+        {project.timeline ? (
+          <>
+            <CaseStudyTimeline stages={project.timeline} />
+
+            <div className="relative mx-auto mt-16 grid max-w-3xl gap-6 sm:grid-cols-2">
+              <Reveal>
+                {project.image ? (
+                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
+                    <Image
+                      src={project.image}
+                      alt={`Foto de ${project.client}`}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 500px"
+                      className="object-cover"
+                    />
+                  </div>
+                ) : (
+                  <PlaceholderPhoto label={`foto real de ${project.client} — 1`} />
+                )}
+              </Reveal>
+              <Reveal delay={80}>
+                <PhotoOrPlaceholder
+                  src={extraImages[0]}
+                  alt={`Foto de ${project.client}`}
+                  label={`foto real de ${project.client} — 2`}
+                />
+              </Reveal>
+            </div>
+          </>
+        ) : (
+          <div className="relative mx-auto grid max-w-5xl gap-12 lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="space-y-10">
+              <Reveal>
+                <StoryBlock label="El reto" text={project.challenge} />
+              </Reveal>
+              <Reveal delay={80}>
+                <StoryBlock label="Qué hicimos" text={project.approach} />
+              </Reveal>
+              <Reveal delay={160}>
+                <StoryBlock label="El resultado hoy" text={project.outcome} />
+              </Reveal>
+            </div>
+
+            <div className="space-y-6">
+              <Reveal delay={120}>
+                {project.image ? (
+                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
+                    <Image
+                      src={project.image}
+                      alt={`Foto de ${project.client}`}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 500px"
+                      className="object-cover"
+                    />
+                  </div>
+                ) : (
+                  <PlaceholderPhoto label={`foto real de ${project.client} — 1`} />
+                )}
+              </Reveal>
+              <Reveal delay={200}>
+                <PhotoOrPlaceholder
+                  src={extraImages[0]}
+                  alt={`Foto de ${project.client}`}
+                  label={`foto real de ${project.client} — 2`}
+                />
+              </Reveal>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="relative overflow-hidden bg-bg-dark px-6 py-20">
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
+        <div className="relative mx-auto max-w-5xl">
+          <Reveal>
+            <h2 className="font-heading text-2xl font-bold uppercase tracking-tight sm:text-3xl">
+              Servicios en este proyecto
+            </h2>
+          </Reveal>
+          <Reveal delay={80}>
+            <div className="mt-6 flex flex-wrap gap-3">
+              {(project.detailServices ??
+                project.tags.map((tag) => tagLabels[tag])
+              ).map((label) => (
+                <span
+                  key={label}
+                  className="rounded-full border border-white/15 bg-[#242424] px-4 py-2 text-sm text-white/80"
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+          </Reveal>
+
+          <Reveal delay={160} className="mt-14">
+            <p className="mb-6 text-sm font-semibold tracking-widest text-white/50 uppercase">
+              Más de {project.client}
+            </p>
+            <div className="grid gap-6 sm:grid-cols-3">
+              <PhotoOrPlaceholder
+                src={extraImages[1]}
+                alt={`Foto de ${project.client}`}
+                label={`${project.client} — 3`}
+              />
+              <PhotoOrPlaceholder
+                src={extraImages[2]}
+                alt={`Foto de ${project.client}`}
+                label={`${project.client} — 4`}
+              />
+              <PlaceholderPhoto label={`${project.client} — 5`} />
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {project.testimonial && (
+        <section className="relative overflow-hidden bg-bg-light px-6 py-20 text-[#1a1a1a]">
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid-invert" />
+          <Reveal>
+            <div className="relative mx-auto max-w-2xl rounded-2xl bg-white/70 p-8 text-center">
+              <div className="mb-4 flex justify-center gap-1 text-primary">
+                {Array.from({ length: 5 }).map((_, star) => (
+                  <StarIcon key={star} />
+                ))}
+              </div>
+              <p className="text-lg italic text-[#1a1a1a]/80">
+                &ldquo;{project.testimonial.quote}&rdquo;
+              </p>
+              <p className="mt-4 text-sm font-semibold">{project.testimonial.author}</p>
+            </div>
+          </Reveal>
+        </section>
+      )}
+
+      <section className="gradient-closing relative overflow-hidden px-6 py-24">
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
+        <div className="relative mx-auto max-w-2xl text-center">
+          <Reveal>
+            <p className="text-balance font-heading text-2xl font-bold uppercase tracking-tight sm:text-3xl">
+              ¿Quieres resultados como los de {project.client}?
+            </p>
+          </Reveal>
+          <Reveal delay={100}>
+            <Link
+              href="/cotizar"
+              className="glow-cta mt-8 inline-flex rounded-full bg-primary px-10 py-4 text-sm font-semibold text-white hover:scale-105"
+            >
+              Cotiza tu proyecto
+            </Link>
+          </Reveal>
+        </div>
+      </section>
+
+      <nav className="border-t border-white/10 bg-bg-dark px-6 py-8">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 text-sm">
+          <Link
+            href={`/portafolio/${prev.slug}`}
+            className="flex flex-col text-white/60 transition-colors hover:text-white"
+          >
+            <span className="text-xs text-white/40 uppercase">Anterior</span>
+            {prev.client}
+          </Link>
+          <Link
+            href={`/portafolio/${next.slug}`}
+            className="flex flex-col text-right text-white/60 transition-colors hover:text-white"
+          >
+            <span className="text-xs text-white/40 uppercase">Siguiente</span>
+            {next.client}
+          </Link>
+        </div>
+      </nav>
+    </>
+  );
+}
+
+function PhotoOrPlaceholder({
+  src,
+  alt,
+  label,
+}: {
+  src?: string;
+  alt: string;
+  label: string;
+}) {
+  if (!src) return <PlaceholderPhoto label={label} />;
+
+  return (
+    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        sizes="(max-width: 1024px) 100vw, 500px"
+        className="object-contain"
+      />
+    </div>
+  );
+}
+
+function StoryBlock({ label, text }: { label: string; text: string }) {
+  return (
+    <div>
+      <div className="mb-3 h-1.5 w-10 rounded-full bg-primary" />
+      <h2 className="font-heading text-xl font-bold uppercase tracking-tight">
+        {label}
+      </h2>
+      <p className="mt-3 text-base text-[#1a1a1a]/75">{text}</p>
+    </div>
+  );
+}
+
+function LocationPinIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M20 10.5c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z" />
+      <circle cx="12" cy="10.5" r="2.6" />
+    </svg>
+  );
+}
+
+function StarIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" />
+    </svg>
+  );
+}

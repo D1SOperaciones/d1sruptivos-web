@@ -1,0 +1,159 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary: #0000ff;
+  --color-bg-dark: #1a1a1a;
+  --color-bg-light: #d9d9d9;
+  --color-white: #ffffff;
+}
+
+@theme inline {
+  --color-primary: var(--color-primary);
+  --color-bg-dark: var(--color-bg-dark);
+  --color-bg-light: var(--color-bg-light);
+  --font-heading: var(--font-luam);
+  --font-sans: var(--font-inter);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-bg-dark);
+  color: var(--color-white);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+@layer utilities {
+  .font-heading {
+    font-family: var(--font-heading), var(--font-sans), sans-serif;
+  }
+
+  .gradient-closing {
+    background: radial-gradient(
+        120% 140% at 15% 0%,
+        rgba(0, 0, 255, 0.35) 0%,
+        rgba(0, 0, 255, 0) 55%
+      ),
+      radial-gradient(
+        120% 140% at 100% 100%,
+        rgba(0, 0, 255, 0.22) 0%,
+        rgba(0, 0, 255, 0) 55%
+      ),
+      var(--color-bg-dark);
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(
+      65% 65% at 50% 30%,
+      black 0%,
+      transparent 100%
+    );
+    mask-image: radial-gradient(65% 65% at 50% 30%, black 0%, transparent 100%);
+  }
+
+  .bg-grid-invert {
+    background-image:
+      linear-gradient(to right, rgba(0, 0, 0, 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.06) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(
+      65% 65% at 50% 30%,
+      black 0%,
+      transparent 100%
+    );
+    mask-image: radial-gradient(65% 65% at 50% 30%, black 0%, transparent 100%);
+  }
+
+  .glow-cta {
+    box-shadow: 0 0 0 0 rgba(0, 0, 255, 0.5);
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .glow-cta:hover {
+    box-shadow: 0 0 28px 3px rgba(0, 0, 255, 0.5);
+  }
+
+  .animate-marquee {
+    animation: marquee 28s linear infinite;
+  }
+
+  .animate-pulse-glow {
+    animation: pulse-glow 4.5s ease-in-out infinite;
+  }
+
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes pulse-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-pulse-glow,
+  .animate-float {
+    animation: none;
+  }
+}
+
+/* Scroll reveal */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

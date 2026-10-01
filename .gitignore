@@ -1,0 +1,10 @@
+# Material fuente pesado / crudo (no se despliega; vive fuera del repo)
+/D1SRUPTIVOS - Portafolio.pdf
+/Clientes/
+/*.otf
+web/d1sruptivos-html.zip
+
+# Locales
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
