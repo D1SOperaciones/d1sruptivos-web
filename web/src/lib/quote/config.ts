@@ -120,6 +120,16 @@ export function resolveQuoteConfig(): ConfigResult {
     // Unreachable outside strict mode; keeps the type narrow.
     return { ok: false, missing: [turnstile.problem ?? "TURNSTILE_SECRET_KEY"] };
   }
+  // A deployed non-production environment (Vercel Preview) with real
+  // providers but the always-pass TEST secret would be a public, bot-friendly
+  // relay: anyone could make it send confirmations to arbitrary inboxes from
+  // our domain. Local dev (no VERCEL_ENV) may still combine both on purpose.
+  if (turnstile.test && process.env.VERCEL_ENV && (email.config || crm.url)) {
+    return {
+      ok: false,
+      missing: ["TURNSTILE_SECRET_KEY (real key required when email/CRM are configured on a Vercel deployment)"],
+    };
+  }
   if (turnstile.test) warnings.push("Turnstile using a Cloudflare TEST secret (not for production)");
   if (!isUpstashConfigured()) {
     warnings.push(

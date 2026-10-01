@@ -5,6 +5,7 @@ import {
 } from "../src/lib/quote/turnstile";
 import { render } from "@react-email/components";
 import QuoteConfirmationEmail from "../src/emails/QuoteConfirmationEmail";
+import { resolveQuoteConfig } from "../src/lib/quote/config";
 import { firstNameOf } from "../src/lib/quote/email";
 
 /**
@@ -66,6 +67,73 @@ test.describe("Turnstile siteverify evaluation", () => {
   test("allowed hostnames include the apex/www twin", () => {
     expect(allowedTurnstileHostnames("https://www.d1sruptivos.com")).toEqual(["www.d1sruptivos.com", "d1sruptivos.com"]);
     expect(allowedTurnstileHostnames("https://d1sruptivos.com")).toEqual(["d1sruptivos.com", "www.d1sruptivos.com"]);
+  });
+});
+
+test.describe("quote config: Turnstile test secret on Vercel deployments", () => {
+  const KEYS = [
+    "VERCEL_ENV",
+    "RESEND_API_KEY",
+    "QUOTE_FROM_EMAIL",
+    "QUOTE_TO_EMAIL",
+    "GHL_WEBHOOK_URL",
+    "TURNSTILE_SECRET_KEY",
+  ] as const;
+  let saved: Partial<Record<(typeof KEYS)[number], string | undefined>> = {};
+
+  test.beforeEach(() => {
+    saved = {};
+    for (const key of KEYS) {
+      saved[key] = process.env[key];
+      delete process.env[key];
+    }
+  });
+  test.afterEach(() => {
+    for (const key of KEYS) {
+      const value = saved[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  function withEmail(): void {
+    process.env.RESEND_API_KEY = "dummy-resend-key";
+    process.env.QUOTE_FROM_EMAIL = "D1S <hola@send.example.com>";
+    process.env.QUOTE_TO_EMAIL = "equipo@example.com";
+  }
+
+  test("Preview with real email and no Turnstile secret refuses (no public relay)", () => {
+    process.env.VERCEL_ENV = "preview";
+    withEmail();
+    const res = resolveQuoteConfig();
+    expect(res.ok).toBe(false);
+  });
+
+  test("Preview with a real CRM URL and the test secret refuses", () => {
+    process.env.VERCEL_ENV = "preview";
+    process.env.GHL_WEBHOOK_URL = "https://services.example.com/hook";
+    process.env.TURNSTILE_SECRET_KEY = "1x0000000000000000000000000000000AA";
+    expect(resolveQuoteConfig().ok).toBe(false);
+  });
+
+  test("Preview without providers keeps the simulated fallback", () => {
+    process.env.VERCEL_ENV = "preview";
+    const res = resolveQuoteConfig();
+    expect(res.ok).toBe(true);
+  });
+
+  test("Preview with real providers and a real secret works", () => {
+    process.env.VERCEL_ENV = "preview";
+    withEmail();
+    process.env.TURNSTILE_SECRET_KEY = "0x4AAAAAAAdummyRealLookingSecret";
+    const res = resolveQuoteConfig();
+    expect(res.ok).toBe(true);
+  });
+
+  test("local dev (no VERCEL_ENV) may combine real email with the test secret", () => {
+    withEmail();
+    const res = resolveQuoteConfig();
+    expect(res.ok && res.config.turnstileTestMode).toBe(true);
   });
 });
 

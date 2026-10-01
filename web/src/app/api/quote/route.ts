@@ -110,7 +110,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   const resolved = resolveQuoteConfig();
   if (!resolved.ok) {
-    logQuote("error", "MISCONFIGURED: refusing to accept quotes in production", {
+    logQuote("error", "MISCONFIGURED: refusing to accept quotes", {
       missing: resolved.missing,
       key: quote.idempotencyKey,
     });
