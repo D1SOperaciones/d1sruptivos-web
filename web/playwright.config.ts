@@ -58,5 +58,11 @@ export default defineConfig({
     timeout: 300_000,
     stdout: "pipe",
     stderr: "pipe",
+    // Fake tracking IDs so consent tests can assert that tags DO load after
+    // opting in. Tests stub the vendor scripts with page.route: nothing ever
+    // reaches Google or Meta. These override any value in .env.local.
+    env: {
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-E2ETEST000",
+    },
   },
 });
