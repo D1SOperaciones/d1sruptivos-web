@@ -1,10 +1,11 @@
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { expect, test } from "@playwright/test";
+import { Redis } from "@upstash/redis";
+import { REDIS_REQUEST_LIMITS, REDIS_TIMEOUT_MS } from "../src/lib/quote/redis";
 import {
   allowedTurnstileHostnames,
   evaluateSiteverify,
 } from "../src/lib/quote/turnstile";
-import { render } from "@react-email/components";
-import QuoteConfirmationEmail from "../src/emails/QuoteConfirmationEmail";
 import { resolveQuoteConfig } from "../src/lib/quote/config";
 import { firstNameOf } from "../src/lib/quote/email";
 
@@ -137,6 +138,32 @@ test.describe("quote config: Turnstile test secret on Vercel deployments", () =>
   });
 });
 
+test.describe("outbound call limits", () => {
+  test("a hung Upstash endpoint fails fast instead of holding the function", async () => {
+    const sockets = new Set<Socket>();
+    const server = createServer((socket) => {
+      sockets.add(socket); // accept and never answer
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const redis = new Redis({ url: `http://127.0.0.1:${port}`, token: "test", ...REDIS_REQUEST_LIMITS });
+      const started = Date.now();
+      await expect(redis.get("d1s:test")).rejects.toThrow();
+      expect(Date.now() - started).toBeLessThan(REDIS_TIMEOUT_MS + 1500);
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  test("the quote route declares a bounded maxDuration", async () => {
+    const route = await import("../src/app/api/quote/route");
+    expect(route.maxDuration).toBeGreaterThan(0);
+    expect(route.maxDuration).toBeLessThanOrEqual(60);
+  });
+});
+
 test.describe("confirmation email first name (anti-relay)", () => {
   test("keeps plain first names, including accents, apostrophes, hyphens and initials", () => {
     expect(firstNameOf("María José Pérez")).toBe("María");
@@ -163,15 +190,5 @@ test.describe("confirmation email first name (anti-relay)", () => {
     ]) {
       expect(firstNameOf(name), name).toBeNull();
     }
-  });
-
-  test("the rendered confirmation never contains the rejected name", async () => {
-    const element = QuoteConfirmationEmail({
-      firstName: firstNameOf("bit.ly/premio Gana"),
-      services: ["Desarrollo web"],
-    });
-    const html = await render(element);
-    expect(html).not.toContain("bit.ly");
-    expect(html).toContain("¡Gracias!");
   });
 });

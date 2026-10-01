@@ -36,6 +36,13 @@ import { describeError, logQuote, redactQuote } from "@/lib/quote/log";
 import { checkRateLimit, getClientIp } from "@/lib/quote/rate-limit";
 import { TURNSTILE_ACTION, allowedTurnstileHostnames, verifyTurnstile } from "@/lib/quote/turnstile";
 
+/**
+ * Hard ceiling (seconds) for this function, `after()` work included. Normal
+ * worst case is ~15 s (rate limit 2 s + Turnstile 5 s + Redis + Resend / GHL
+ * 5 s); the Resend SDK has no timeout of its own, so this bounds a hung call.
+ */
+export const maxDuration = 30;
+
 const GENERIC_INVALID = "No pudimos procesar tu solicitud. Recarga la página e intenta de nuevo.";
 
 export async function POST(request: NextRequest): Promise<Response> {
