@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import localFont from "next/font/local";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const luam = localFont({
@@ -19,14 +20,12 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-// [PLACEHOLDER: dominio real] — actualizar cuando se defina el dominio de producción.
-const siteUrl = "https://tu-dominio.com";
 const title = "D1SRUPTIVOS — Te impulsamos al éxito";
 const description =
   "Agencia de marketing digital y branding. Estrategia, creatividad y diseño para impulsar tu marca al éxito.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title,
   description,
   icons: {
@@ -35,7 +34,7 @@ export const metadata: Metadata = {
   openGraph: {
     title,
     description,
-    url: siteUrl,
+    url: SITE_URL,
     siteName: "D1SRUPTIVOS",
     locale: "es_MX",
     type: "website",
