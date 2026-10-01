@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { socialLinks } from "@/lib/data";
-
-const FOUNDING_YEAR = 2020;
-const CONTACT_EMAIL = "d1sruptivos.int@gmail.com";
-const CONTACT_PHONE = "+52 81 3576 7473";
-const LOCATION = "Monterrey, Nuevo León.";
+import {
+  CONTACT_EMAIL,
+  CONTACT_PHONE,
+  FOUNDING_YEAR,
+  LOCATION_LABEL,
+} from "@/lib/contact";
 
 const navLinks = [
   { href: "/#servicios", label: "Servicios" },
@@ -37,7 +38,7 @@ export default function Footer() {
             </h3>
             <div className="flex items-start gap-3 text-sm text-white/70">
               <MapPinIcon className="mt-0.5 shrink-0 text-primary" />
-              <span>{LOCATION}</span>
+              <span>{LOCATION_LABEL}</span>
             </div>
           </div>
 

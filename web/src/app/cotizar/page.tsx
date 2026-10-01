@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import { isStrictEnvironment } from "@/lib/quote/config";
 import { resolveTurnstileSiteKey } from "@/lib/quote/turnstile";
 import QuoteForm from "./QuoteForm";
 
-export const metadata: Metadata = {
-  title: "Cotiza tu proyecto — D1SRUPTIVOS",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Cotiza tu proyecto",
   description:
     "Cuéntanos sobre tu marca y tu proyecto. Te contactamos para armar una propuesta a tu medida.",
-};
+  path: "/cotizar",
+  hasOwnOgImage: true,
+});
 
 export default function CotizarPage() {
   return (

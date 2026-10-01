@@ -3,12 +3,14 @@ import Link from "next/link";
 import Reveal from "@/components/Reveal";
 import PlaceholderAvatar from "@/components/PlaceholderAvatar";
 import { team } from "@/lib/data";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Equipo — D1SRUPTIVOS",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Nuestro equipo",
   description:
     "Conoce a las personas detrás de D1SRUPTIVOS, la agencia que impulsa marcas al éxito.",
-};
+  path: "/equipo",
+});
 
 export default function EquipoPage() {
   return (

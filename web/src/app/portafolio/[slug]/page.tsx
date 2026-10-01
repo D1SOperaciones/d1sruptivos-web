@@ -8,6 +8,8 @@ import PlaceholderPhoto from "@/components/PlaceholderPhoto";
 import StatBadge from "@/components/StatBadge";
 import CaseStudyTimeline from "@/components/CaseStudyTimeline";
 import { caseStudies, tagLabels } from "@/lib/data";
+import { caseStudyJsonLd, JsonLd } from "@/lib/json-ld";
+import { buildPageMetadata, caseStudyDescription, caseStudyTitle } from "@/lib/seo";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -26,10 +28,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const project = caseStudies.find((c) => c.slug === slug);
   if (!project) return {};
 
-  return {
-    title: `${project.client} — Casos de éxito D1SRUPTIVOS`,
-    description: project.description,
-  };
+  return buildPageMetadata({
+    title: caseStudyTitle(project),
+    description: caseStudyDescription(project),
+    path: `/portafolio/${project.slug}`,
+    openGraphType: "article",
+    hasOwnOgImage: true,
+  });
 }
 
 export default async function CaseStudyPage({ params }: PageProps) {
@@ -44,6 +49,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
 
   return (
     <>
+      <JsonLd data={caseStudyJsonLd(project)} />
       <section className="relative overflow-hidden bg-bg-dark px-6 pt-12 pb-16 sm:pt-16">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
         <div
