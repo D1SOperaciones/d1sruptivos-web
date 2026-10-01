@@ -13,6 +13,10 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+// All case studies are known at build time: unknown slugs return a 404
+// without rendering on demand.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return caseStudies.map((project) => ({ slug: project.slug }));
 }

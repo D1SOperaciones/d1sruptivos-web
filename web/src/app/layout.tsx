@@ -1,24 +1,9 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import localFont from "next/font/local";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { SITE_URL } from "@/lib/site";
+import { fontVariables } from "@/lib/fonts";
 import "./globals.css";
-
-const luam = localFont({
-  variable: "--font-luam",
-  src: [
-    { path: "../fonts/Luam-Light.otf", weight: "300", style: "normal" },
-    { path: "../fonts/Luam-Regular.otf", weight: "400", style: "normal" },
-    { path: "../fonts/Luam-Bold.otf", weight: "700", style: "normal" },
-  ],
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
 
 const title = "D1SRUPTIVOS — Te impulsamos al éxito";
 const description =
@@ -50,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es"
-      className={`${luam.variable} ${inter.variable} h-full antialiased`}
+      className={`${fontVariables} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-bg-dark text-white">
         <Nav />
