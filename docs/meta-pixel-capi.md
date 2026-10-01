@@ -1,7 +1,7 @@
 # Meta Pixel + Conversions API (CAPI)
 
 - **Cliente (hecho, analytics-tracking):** `web/src/components/analytics/MetaPixel.tsx`, `web/src/lib/analytics/meta-pixel.ts`, `Lead` en `web/src/lib/analytics/track.ts`.
-- **Servidor (pendiente, backend-forms):** envío del `Lead` por CAPI desde `POST /api/quote`, siguiendo el contrato de abajo.
+- **Servidor (hecho, backend-forms):** `Lead` por CAPI desde `POST /api/quote` en `web/src/lib/quote/meta-capi.ts` (ver “Servidor: CAPI implementada”).
 
 ## Cliente: qué hace el Pixel
 
@@ -41,36 +41,72 @@ El CAPI **solo** se envía si el visitante dio consentimiento de **Marketing**. 
 - Formato: `v1:a<0|1>:m<0|1>:<segundos unix>` (p. ej. `v1:a1:m1:1759190400`). `m1` = marketing concedido. Otra versión, ausente o mal formada ⇒ **sin consentimiento**.
 - Contrato completo: `docs/consentimiento-cookies.md`.
 
-```ts
-// web/src/app/api/quote/route.ts (backend-forms)
-import { CONSENT_COOKIE_NAME, hasMarketingConsent } from "@/lib/consent/consent";
+`web/src/lib/consent/consent.ts` es isomórfico (sin APIs de navegador) y lo importa el módulo de CAPI.
 
-const marketingConsent = hasMarketingConsent(request.cookies.get(CONSENT_COOKIE_NAME)?.value);
-if (marketingConsent) {
-  after(() =>
-    sendMetaLead({
-      eventId: data.idempotencyKey,
-      eventSourceUrl: `${SITE_URL}/cotizar`,
-      fbp: request.cookies.get("_fbp")?.value,
-      fbc: request.cookies.get("_fbc")?.value,
-      ip: getClientIp(request),
-      userAgent: request.headers.get("user-agent"),
-    }),
-  );
+## Servidor: CAPI implementada (backend-forms)
+
+- **Código:** `web/src/lib/quote/meta-capi.ts` (`prepareMetaLead`, `buildMetaLeadEvent`, `sendMetaEvents`). Lo llama `web/src/app/api/quote/route.ts` en el paso 12, **después** de `completeSubmission` y dentro de `after()`:
+
+```ts
+const metaLead = prepareMetaLead({
+  request, quote, claim, delivered: emailOk || crmOk, ip, submittedAt,
+  eventSourceUrl: `${SITE_URL}/cotizar`, strict: config.strict,
+});
+if (metaLead.send) after(metaLead.run);
+```
+
+- **Endpoint:** `POST https://graph.facebook.com/v26.0/<NEXT_PUBLIC_META_PIXEL_ID>/events` (constante `META_GRAPH_API_VERSION`; v26.0 es la versión vigente según el changelog de Meta, publicada el 2026-07-29). El host es fijo; solo los tests inyectan otra URL **por parámetro** (nunca por env). Para subir de versión: leer el [changelog](https://developers.facebook.com/docs/graph-api/changelog) y cambiar la constante.
+- **Petición:** JSON `{ data: [evento], access_token, test_event_code? }`. El token va en el **cuerpo**, no en la URL. Timeout **3 s**, `redirect: "error"`, `cache: "no-store"`.
+- **Evento** (las cookies `_fbp`/`_fbc` se leen antes de responder; las demás cabeceras también):
+
+```json
+{
+  "event_name": "Lead",
+  "event_time": 1790791200,
+  "event_id": "<idempotencyKey>",
+  "action_source": "website",
+  "event_source_url": "https://www.d1sruptivos.com/cotizar",
+  "user_data": {
+    "client_ip_address": "<getClientIp>",
+    "client_user_agent": "<User-Agent>",
+    "fbp": "<cookie _fbp, si existe y tiene formato fb.N.ts.valor>",
+    "fbc": "<cookie _fbc, ídem>"
+  }
 }
 ```
 
-`web/src/lib/consent/consent.ts` es isomórfico (sin APIs de navegador), se puede importar desde el Route Handler.
+Sin `custom_data` y **sin datos personales** por defecto. Si la IP es `unknown` o una cookie `_fbp`/`_fbc` no tiene el formato de Meta, ese campo se omite.
 
-### Variables de entorno sugeridas para CAPI (las agrega backend-forms)
+### Cuándo se envía (todas deben cumplirse)
+
+| Condición | Si no se cumple |
+| --- | --- |
+| La petición reclamó la clave (`claim === "claimed"`) | Respuestas `duplicate` / `409`: no se envía (una vez por clave). |
+| Un canal real recibió el lead (`emailOk \|\| crmOk`) | Modo *simulado* (dev sin Resend ni GHL) o `502`: no se envía. |
+| Cookie `d1s_consent` con `m1` (`hasMarketingConsent`) | No se envía nada ni se registra nada del visitante. |
+| `META_CAPI_ACCESS_TOKEN` y `NEXT_PUBLIC_META_PIXEL_ID` válidos | No se envía. Log `[quote] meta capi skipped: not configured` (`info` en local/Preview, `error` en Production). **No es 503**: la CAPI no es necesaria para capturar el lead. |
+
+Errores (timeout, red, respuesta no 2xx, redirección) **nunca** afectan la respuesta: se registran como `[quote] meta capi failed` con la clave y, de la respuesta de Meta, solo el estado, el `type` y los códigos numéricos (el `message` de Meta puede repetir datos de entrada). El token nunca se registra. El tiempo de la CAPI cabe en `maxDuration = 30` (corre en paralelo con el correo de confirmación).
+
+### Datos personales hasheados (desactivado: requiere aprobación legal)
+
+`META_CAPI_SEND_HASHED_PII=true` (exactamente `true`) agrega `em` y `ph` en SHA-256, normalizados según Meta: email recortado y en minúsculas; teléfono solo dígitos, sin ceros iniciales y con lada de país (a los números de 10 dígitos se les antepone `52`, México). **No activarlo** hasta que el abogado confirme que el Aviso de privacidad cubre compartir estos datos con Meta. Aun activado, solo aplica con consentimiento de Marketing.
+
+### Variables de entorno (ver `web/.env.example`)
 
 | Variable | Alcance | Notas |
 | --- | --- | --- |
-| `NEXT_PUBLIC_META_PIXEL_ID` | pública (ya existe) | El mismo ID para Pixel y CAPI (`POST https://graph.facebook.com/<versión>/<PIXEL_ID>/events`). |
-| `META_CAPI_ACCESS_TOKEN` | **servidor, SECRETO** | Events Manager → Configuración → Conversions API → Generar token de acceso. Nunca con `NEXT_PUBLIC_`. |
-| `META_TEST_EVENT_CODE` | servidor, opcional | Código `TESTxxxx` de Test Events; solo en Preview/pruebas, nunca en Production. |
+| `NEXT_PUBLIC_META_PIXEL_ID` | pública (ya existe) | El mismo ID para Pixel y CAPI. No hay `META_PIXEL_ID` aparte. |
+| `META_CAPI_ACCESS_TOKEN` | **servidor, SECRETO** | Nunca con `NEXT_PUBLIC_`. Vercel → Production (y Preview si se quiere probar ahí). |
+| `META_TEST_EVENT_CODE` | servidor, opcional | `TEST` + letras/dígitos. Mientras exista, los eventos del servidor van **solo** a *Probar eventos* y no cuentan. En Production solo durante una verificación (se registra un aviso); después, borrarlo. |
+| `META_CAPI_SEND_HASHED_PII` | servidor, opcional | Apagado por defecto. Requiere aprobación legal. |
 
-Sin token: no enviar (log de “simulado” en local/Preview; error en Production, como el resto de integraciones).
+### Generar el token (Pendiente humano: Armando)
+
+1. Events Manager → el conjunto de datos "D1SRUPTIVOS Web" → **Configuración**.
+2. Sección **API de conversiones** → **Generar token de acceso** (Meta crea un usuario del sistema con permiso sobre el conjunto de datos).
+3. Copiar el token **una sola vez** y cargarlo directo en Vercel → Project → Settings → Environment Variables → `META_CAPI_ACCESS_TOKEN` (Production; marcar *Sensitive*). No pegarlo en chat, Trello ni commits.
+4. Redeploy. Si el token se filtra: revocarlo en Business Manager (Usuarios del sistema) y generar otro.
 
 ## Configuración en Meta (Pendiente humano: Armando)
 
@@ -85,7 +121,8 @@ Sin token: no enviar (log de “simulado” en local/Preview; error en Productio
 1. Events Manager → el conjunto de datos → **Probar eventos** → “Confirmar los eventos de tu sitio web” → URL `https://www.d1sruptivos.com` → *Abrir sitio web*.
 2. En el sitio: **Aceptar todo** (o Configurar → Marketing). Debe aparecer **PageView**; navegar a otra página → otro PageView.
 3. Enviar una cotización de prueba en `/cotizar` → aparece **Lead** (Navegador).
-4. Cuando backend-forms tenga CAPI con `META_TEST_EVENT_CODE`: el mismo Lead aparece también como **Servidor** y Meta lo marca como **Deduplicado** (mismo `event_id`). Comprobar que el `event_id` coincide en ambos.
+4. **CAPI:** copiar el código `TEST…` de *Probar eventos* a `META_TEST_EVENT_CODE` en Vercel y redeploy. Repetir la cotización con Marketing aceptado y con un canal real configurado (Resend o GHL; en modo simulado no se envía CAPI). El mismo Lead aparece como **Navegador** y como **Servidor**; al abrir el evento, Meta lo marca **Deduplicado** (mismo `event_id` = clave de idempotencia). En los logs de Vercel aparece `[quote] meta capi lead sent` con `test: true`. Si aparece `[quote] meta capi failed`, revisar el código (190 = token inválido o revocado; 100 = parámetro inválido).
+   - Al terminar: **borrar** `META_TEST_EVENT_CODE` y redeploy (con el código puesto, los eventos del servidor no cuentan en producción).
 5. Prueba negativa: ventana privada → “Solo necesarias” → en DevTools › Network filtrar `facebook` → ninguna petición; enviar cotización → ningún Lead en Test Events (ni del servidor, porque la cookie dice `m0`).
 6. La extensión *Meta Pixel Helper* también muestra los eventos y el `eventID`.
 
@@ -98,3 +135,12 @@ Sin token: no enviar (log de “simulado” en local/Preview; error en Productio
 - PageView en carga y en cada navegación del App Router;
 - `Lead` con `eventID` **igual** al `idempotencyKey` enviado a `/api/quote`, sin datos personales;
 - sin Lead si la cotización falla; al retirar Marketing → `consent revoke` y no más PageView.
+
+`web/e2e/meta-capi.spec.ts` (servidor; la Graph API se sustituye por un servidor HTTP local cuya URL se pasa **por parámetro**, nada sale a Meta):
+
+- payload exacto: URL `/v26.0/<pixel>/events`, `event_id` = clave, `action_source`, `event_source_url`, IP, User-Agent, `fbp`/`fbc` de las cookies; sin email/teléfono; token en el cuerpo y no en la URL;
+- cookies `_fbp`/`_fbc` ausentes o mal formadas e IP `unknown` → se omiten;
+- `test_event_code` solo con código válido; `em`/`ph` hasheados solo con `META_CAPI_SEND_HASHED_PII=true`;
+- no se envía sin consentimiento de Marketing (`m0`, ausente, otra versión, basura), en `duplicate-done`/`duplicate-pending`, en modo simulado, ni sin token / ID de pixel;
+- timeout (servidor que nunca responde), error 4xx y redirección: `run()` resuelve, se registra sin el token ni el mensaje de Meta, y la redirección no se sigue;
+- `POST /api/quote` con cookies de consentimiento sigue respondiendo `200` y deduplica.
