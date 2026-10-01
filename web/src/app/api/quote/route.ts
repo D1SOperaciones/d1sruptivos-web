@@ -14,7 +14,7 @@
  * 10. Internal email + CRM in parallel; the lead counts as captured if at
  *     least one real channel succeeded            -> 200 | 502
  * 11. Prospect confirmation, scheduled with `after()` (never blocks/fails
- *     the response).
+ *     the response), at most 2 per recipient / 24 h (anti email-bombing).
  *
  * Errors returned to the client are generic; provider details only go to
  * server logs (redacted, see lib/quote/log.ts).
@@ -28,6 +28,7 @@ import {
 } from "@/lib/quote-schema";
 import { SITE_URL } from "@/lib/site";
 import { resolveQuoteConfig } from "@/lib/quote/config";
+import { allowConfirmation } from "@/lib/quote/confirmation-limit";
 import { buildGhlPayload, sendLeadToCrm } from "@/lib/quote/crm";
 import { sendConfirmationEmail, sendInternalEmail } from "@/lib/quote/email";
 import { jsonError, jsonOk, isAllowedOrigin, readBodyWithLimit } from "@/lib/quote/http";
@@ -218,6 +219,10 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (emailConfig) {
     after(async () => {
       try {
+        if (!(await allowConfirmation(quote.email))) {
+          logQuote("warn", "confirmation skipped: per-recipient limit reached", { key: quote.idempotencyKey });
+          return;
+        }
         await sendConfirmationEmail(emailConfig, quote);
       } catch (error) {
         logQuote("error", "confirmation email failed", {

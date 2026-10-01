@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import { expect, test } from "@playwright/test";
 import { Redis } from "@upstash/redis";
@@ -7,6 +8,7 @@ import {
   evaluateSiteverify,
 } from "../src/lib/quote/turnstile";
 import { resolveQuoteConfig } from "../src/lib/quote/config";
+import { CONFIRMATION_MAX, allowConfirmation } from "../src/lib/quote/confirmation-limit";
 import { firstNameOf } from "../src/lib/quote/email";
 
 /**
@@ -161,6 +163,19 @@ test.describe("outbound call limits", () => {
     const route = await import("../src/app/api/quote/route");
     expect(route.maxDuration).toBeGreaterThan(0);
     expect(route.maxDuration).toBeLessThanOrEqual(60);
+  });
+});
+
+test.describe("confirmation per-recipient limit (anti email-bombing)", () => {
+  test("allows CONFIRMATION_MAX per address, case-insensitive, then blocks", async () => {
+    const victim = `victim-${randomUUID()}@example.com`;
+    for (let i = 0; i < CONFIRMATION_MAX; i++) {
+      expect(await allowConfirmation(i % 2 ? victim.toUpperCase() : victim)).toBe(true);
+    }
+    expect(await allowConfirmation(victim)).toBe(false);
+    expect(await allowConfirmation(` ${victim.toUpperCase()} `)).toBe(false);
+    // Another recipient is unaffected.
+    expect(await allowConfirmation(`other-${randomUUID()}@example.com`)).toBe(true);
   });
 });
 
