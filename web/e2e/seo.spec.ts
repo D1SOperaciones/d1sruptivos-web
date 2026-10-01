@@ -87,6 +87,54 @@ test.describe("SEO metadata", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   });
 
+  test("sitemap lists home, cotizar and every case study, without noindex routes", async ({
+    request,
+  }) => {
+    const response = await request.get("/sitemap.xml");
+    expect(response.status()).toBe(200);
+    const xml = await response.text();
+    const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)]
+      .map((match) => match[1])
+      .filter((loc) => !loc.match(/\.(jpe?g|png|webp)$/))
+      .map(normalizedPath);
+
+    expect(paths).toEqual([
+      "/",
+      "/cotizar",
+      ...caseStudies.map((project) => `/portafolio/${project.slug}`),
+    ]);
+    expect(paths).not.toContain("/aviso-de-privacidad");
+    expect(paths).not.toContain("/terminos");
+  });
+
+  test("robots.txt blocks crawling outside Vercel production", async ({ request }) => {
+    // The E2E build runs without VERCEL_ENV=production.
+    const response = await request.get("/robots.txt");
+    expect(response.status()).toBe(200);
+    const body = await response.text();
+    expect(body).toMatch(/User-Agent: \*/i);
+    expect(body).toMatch(/Disallow: \/\s*$/m);
+  });
+
+  test("manifest and icons are served", async ({ request }) => {
+    const manifest = await request.get("/manifest.webmanifest");
+    expect(manifest.status()).toBe(200);
+    const data = (await manifest.json()) as {
+      short_name: string;
+      theme_color: string;
+      icons: { src: string; sizes: string }[];
+    };
+    expect(data.short_name).toBe("D1SRUPTIVOS");
+    expect(data.theme_color).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(data.icons.length).toBeGreaterThan(0);
+
+    for (const path of ["/favicon.ico", "/apple-icon", ...data.icons.map((icon) => icon.src)]) {
+      const icon = await request.get(path);
+      expect(icon.status(), path).toBe(200);
+      expect(icon.headers()["content-type"], path).toMatch(/^image\//);
+    }
+  });
+
   for (const project of caseStudies) {
     test(`/portafolio/${project.slug}/opengraph-image renders a PNG`, async ({ request }) => {
       const response = await request.get(`/portafolio/${project.slug}/opengraph-image`);
