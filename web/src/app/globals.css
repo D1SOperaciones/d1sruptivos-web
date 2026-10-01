@@ -5,6 +5,13 @@
   --color-bg-dark: #1a1a1a;
   --color-bg-light: #d9d9d9;
   --color-white: #ffffff;
+  /*
+   * Height (px) the cookie banner occupies at the bottom of the viewport when
+   * it overlaps the bottom-right corner; 0px otherwise. Set at runtime by
+   * ConsentBanner. Floating buttons (e.g. WhatsApp) should use:
+   *   bottom: calc(1.5rem + var(--consent-banner-height, 0px));
+   */
+  --consent-banner-height: 0px;
 }
 
 @theme inline {

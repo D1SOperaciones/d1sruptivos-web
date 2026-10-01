@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import ConsentBanner from "@/components/consent/ConsentBanner";
+import ConsentModeDefault from "@/components/consent/ConsentModeDefault";
 import { SITE_URL } from "@/lib/site";
 import {
   DEFAULT_DESCRIPTION,
@@ -51,7 +53,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es"
       className={`${fontVariables} h-full antialiased`}
     >
+      <head>
+        {/* Must stay first: Consent Mode v2 defaults before any tag. */}
+        <ConsentModeDefault />
+      </head>
       <body className="flex min-h-full flex-col bg-bg-dark text-white">
+        {/* Early in the DOM so keyboard users reach it first; fixed, no CLS. */}
+        <ConsentBanner />
         <Nav />
         <main className="flex-1">{children}</main>
         <Footer />

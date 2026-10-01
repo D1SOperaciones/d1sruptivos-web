@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { socialLinks } from "@/lib/data";
+import CookiePreferencesButton from "@/components/consent/CookiePreferencesButton";
 import {
   CONTACT_EMAIL,
   CONTACT_PHONE,
@@ -142,7 +143,7 @@ export default function Footer() {
             <span className="font-semibold text-primary">D1SRUPTIVOS</span>.{" "}
             {new Date().getFullYear()}.
           </p>
-          <ul className="flex gap-5">
+          <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">
             {legalLinks.map((link) => (
               <li key={link.href}>
                 <Link href={link.href} className="transition-colors hover:text-white">
@@ -150,6 +151,9 @@ export default function Footer() {
                 </Link>
               </li>
             ))}
+            <li>
+              <CookiePreferencesButton className="cursor-pointer transition-colors hover:text-white" />
+            </li>
           </ul>
         </div>
       </div>
