@@ -21,9 +21,25 @@ export function safeHeaderValue(value: string, max = 150): string {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
-export function firstNameOf(name: string): string {
-  const first = name.split(" ")[0] ?? name;
-  return first.slice(0, 40);
+/** Letters (any script), combining marks, inner apostrophes / hyphens / dots. */
+const SAFE_FIRST_NAME = /^\p{L}[\p{L}\p{M}'’.-]*$/u;
+const FIRST_NAME_MAX = 24;
+
+/**
+ * First name echoed in the prospect confirmation, or `null` to use a generic
+ * greeting. Anti-relay: the confirmation goes to an address the visitor
+ * typed, so anything that is not plainly a name (digits, "/", ":", "@",
+ * "www", a dot followed by letters like "evil.com", over-long tokens) is
+ * dropped. Otherwise an attacker could send "¡Gracias, bit.ly/premio!" from
+ * our domain to any inbox.
+ */
+export function firstNameOf(name: string): string | null {
+  const first = name.trim().split(/\s+/)[0] ?? "";
+  if (first.length === 0 || first.length > FIRST_NAME_MAX) return null;
+  if (!SAFE_FIRST_NAME.test(first)) return null;
+  // "J." is an initial; "evil.com" or "a.b" looks like a domain.
+  if (/\.\p{L}/u.test(first) || /^www/i.test(first)) return null;
+  return first;
 }
 
 function formatDate(date: Date): string {

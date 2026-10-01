@@ -3,6 +3,9 @@ import {
   allowedTurnstileHostnames,
   evaluateSiteverify,
 } from "../src/lib/quote/turnstile";
+import { render } from "@react-email/components";
+import QuoteConfirmationEmail from "../src/emails/QuoteConfirmationEmail";
+import { firstNameOf } from "../src/lib/quote/email";
 
 /**
  * Unit tests (no browser, no server) for the security fixes of the
@@ -63,5 +66,44 @@ test.describe("Turnstile siteverify evaluation", () => {
   test("allowed hostnames include the apex/www twin", () => {
     expect(allowedTurnstileHostnames("https://www.d1sruptivos.com")).toEqual(["www.d1sruptivos.com", "d1sruptivos.com"]);
     expect(allowedTurnstileHostnames("https://d1sruptivos.com")).toEqual(["d1sruptivos.com", "www.d1sruptivos.com"]);
+  });
+});
+
+test.describe("confirmation email first name (anti-relay)", () => {
+  test("keeps plain first names, including accents, apostrophes, hyphens and initials", () => {
+    expect(firstNameOf("María José Pérez")).toBe("María");
+    expect(firstNameOf("O'Connor Smith")).toBe("O'Connor");
+    expect(firstNameOf("Jean-Luc Picard")).toBe("Jean-Luc");
+    expect(firstNameOf("J. Pérez")).toBe("J.");
+    expect(firstNameOf("  Ana  ")).toBe("Ana");
+  });
+
+  test("drops anything that looks like a URL, domain, address or code", () => {
+    for (const name of [
+      "bit.ly/premio Gana",
+      "evil.com",
+      "https://evil.example",
+      "www",
+      "wwwevil",
+      "user@evil.example",
+      "Gana$1000",
+      "1-800-PREMIO",
+      "<script>",
+      "Ａｂｃ／ｄｅｆ",
+      "Supercalifragilisticoespialidoso",
+      "",
+    ]) {
+      expect(firstNameOf(name), name).toBeNull();
+    }
+  });
+
+  test("the rendered confirmation never contains the rejected name", async () => {
+    const element = QuoteConfirmationEmail({
+      firstName: firstNameOf("bit.ly/premio Gana"),
+      services: ["Desarrollo web"],
+    });
+    const html = await render(element);
+    expect(html).not.toContain("bit.ly");
+    expect(html).toContain("¡Gracias!");
   });
 });

@@ -9,7 +9,8 @@ import { EmailLayout, textStyle } from "./EmailLayout";
 export const QUOTE_RESPONSE_SLA = "[PENDIENTE: SLA de respuesta]";
 
 export interface QuoteConfirmationEmailProps {
-  firstName: string;
+  /** Sanitized first name, or `null` for a generic greeting (see firstNameOf). */
+  firstName: string | null;
   services: string[];
 }
 
@@ -17,13 +18,14 @@ export interface QuoteConfirmationEmailProps {
  * Confirmation for the prospect. Anti-abuse: it intentionally does NOT echo
  * the free-text message or company, so the form cannot be used to relay
  * arbitrary content to a third-party inbox from our domain. Only the first
- * name (truncated) and the selected services (fixed list) are included.
+ * name (only if it looks like a plain name) and the selected services (fixed
+ * list) are included.
  */
 export default function QuoteConfirmationEmail({ firstName, services }: QuoteConfirmationEmailProps) {
   return (
     <EmailLayout
       preview="Recibimos tu solicitud de cotización"
-      title={`¡Gracias, ${firstName}!`}
+      title={firstName ? `¡Gracias, ${firstName}!` : "¡Gracias!"}
       footer="Recibiste este correo porque solicitaste una cotización en nuestro sitio. Si no fuiste tú, puedes ignorarlo."
     >
       <Text style={textStyle}>Recibimos tu solicitud de cotización.</Text>
