@@ -10,14 +10,14 @@ test.describe("404 handling", () => {
     });
   }
 
-  // The branded not-found page is being built in a parallel card.
-  // TODO(qa): enable once `src/app/not-found.tsx` lands; adjust copy/selectors to it.
-  test.fixme("404 page shows the branded not-found content", async ({ page }) => {
+  test("404 page shows the branded not-found content", async ({ page }) => {
     const response = await page.goto("/url-inventada");
     expect(response?.status()).toBe(404);
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator("header")).toBeVisible();
     await expect(page.locator("footer")).toBeVisible();
+    await expect(page.getByText("Esta página se salió del plan")).toBeVisible();
     await expect(page.locator("main a[href='/']").first()).toBeVisible();
+    await expect(page.locator("main a[href='/cotizar']").first()).toBeVisible();
   });
 });
