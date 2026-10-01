@@ -7,6 +7,7 @@ import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
 import AnalyticsClickTracker from "@/components/analytics/AnalyticsClickTracker";
 import MetaPixel from "@/components/analytics/MetaPixel";
 import { GA_MEASUREMENT_ID, META_PIXEL_ID } from "@/lib/analytics/config";
+import WhatsAppButton from "@/components/WhatsAppButton";
 import { SITE_URL } from "@/lib/site";
 import {
   DEFAULT_DESCRIPTION,
@@ -71,6 +72,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {GA_MEASUREMENT_ID && <GoogleAnalytics measurementId={GA_MEASUREMENT_ID} />}
         {META_PIXEL_ID && <MetaPixel pixelId={META_PIXEL_ID} />}
         <AnalyticsClickTracker />
+        <WhatsAppButton />
       </body>
     </html>
   );

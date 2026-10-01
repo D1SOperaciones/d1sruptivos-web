@@ -82,6 +82,7 @@ export interface TrackOptions {
 /** Our events that are also Meta standard events. Others stay GA4-only. */
 const META_EVENTS: Partial<Record<AnalyticsEventName, string>> = {
   generate_lead: "Lead",
+  click_whatsapp: "Contact",
 };
 
 function sendToMeta(event: AnalyticsEventName, options: TrackOptions): void {

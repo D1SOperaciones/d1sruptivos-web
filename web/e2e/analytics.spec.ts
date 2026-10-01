@@ -32,24 +32,14 @@ async function neutralizeExternalLinks(page: Page): Promise<void> {
   });
 }
 
-/** Adds a declarative WhatsApp link (stand-in for the floating button). */
-async function injectWhatsAppLink(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const a = document.createElement("a");
-    a.href = "#whatsapp-e2e";
-    a.textContent = "WhatsApp E2E";
-    a.dataset.analyticsEvent = "click_whatsapp";
-    a.dataset.analyticsLocation = "floating_button";
-    a.style.cssText = "position:fixed;top:120px;left:8px;z-index:70;background:#000;padding:8px";
-    document.body.appendChild(a);
-  });
-}
-
 async function triggerAllLinkEvents(page: Page): Promise<void> {
   await page.goto("/");
   await neutralizeExternalLinks(page);
-  await injectWhatsAppLink(page);
-  await page.getByRole("link", { name: "WhatsApp E2E" }).click();
+  // The real floating button opens wa.me in a new tab: stub it so the test stays offline.
+  await page.context().route("https://wa.me/**", (route) => route.fulfill({ body: "ok" }));
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "Escríbenos por WhatsApp" }).click();
+  await (await popup).close();
   const footer = page.locator("footer");
   await footer.locator("a[href^='mailto:']").click();
   await footer.locator("a[href^='tel:']").click();

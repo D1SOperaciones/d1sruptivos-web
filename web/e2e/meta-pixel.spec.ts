@@ -122,6 +122,16 @@ test.describe("Meta Pixel: with marketing consent", () => {
     expect(calls.filter((c) => c[1] === "Lead")).toEqual([]);
   });
 
+  test("WhatsApp floating button click sends Contact", async ({ page }) => {
+    await page.context().route("https://wa.me/**", (route) => route.fulfill({ body: "ok" }));
+    await page.goto("/");
+    const popup = page.waitForEvent("popup");
+    await page.getByRole("link", { name: "Escríbenos por WhatsApp" }).click();
+    await (await popup).close();
+    const calls = (await fbqCalls(page)) ?? [];
+    expect(calls.filter((c) => c[0] === "track" && c[1] === "Contact")).toHaveLength(1);
+  });
+
   test("withdrawing marketing consent revokes the Pixel", async ({ page }) => {
     await page.goto("/");
     await expect.poll(() => pageViews(page)).toBe(1);

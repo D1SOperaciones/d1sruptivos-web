@@ -20,3 +20,31 @@ export const LOCATION = {
 
 /** Location as displayed in the Footer. */
 export const LOCATION_LABEL = `${LOCATION.locality}, ${LOCATION.region}.`;
+
+/**
+ * WhatsApp number for wa.me links: E.164 digits only, without "+".
+ * Derived from the public phone so both never drift apart. It is public data
+ * (already printed in the Footer), so it lives here and not in an env var.
+ *
+ * TODO(contenido): confirmar que es el número de WhatsApp Business. Si el de
+ * WhatsApp es otro, reemplazar por el literal (p. ej. "52XXXXXXXXXX").
+ */
+export const WHATSAPP_NUMBER = CONTACT_PHONE.replace(/\D/g, "");
+
+/** TODO(contenido): validar mensaje con Armando. */
+export const WHATSAPP_DEFAULT_MESSAGE =
+  "Hola D1SRUPTIVOS, quiero información para cotizar un proyecto.";
+
+/**
+ * Message used on a case study page. Only interpolates the client name that is
+ * already published in data.ts.
+ * TODO(contenido): validar mensaje con Armando.
+ */
+export function whatsappCaseMessage(client: string): string {
+  return `Hola D1SRUPTIVOS, vi el caso de ${client} y quiero información para cotizar un proyecto.`;
+}
+
+/** Builds a `https://wa.me/<number>?text=<message>` link. */
+export function whatsappHref(message: string = WHATSAPP_DEFAULT_MESSAGE): string {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}
