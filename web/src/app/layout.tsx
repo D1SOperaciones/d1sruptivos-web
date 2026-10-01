@@ -3,6 +3,9 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import ConsentBanner from "@/components/consent/ConsentBanner";
 import ConsentModeDefault from "@/components/consent/ConsentModeDefault";
+import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
+import AnalyticsClickTracker from "@/components/analytics/AnalyticsClickTracker";
+import { GA_MEASUREMENT_ID } from "@/lib/analytics/config";
 import { SITE_URL } from "@/lib/site";
 import {
   DEFAULT_DESCRIPTION,
@@ -63,6 +66,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Nav />
         <main className="flex-1">{children}</main>
         <Footer />
+        {/* Consent-gated: renders nothing until the visitor opts in. */}
+        {GA_MEASUREMENT_ID && <GoogleAnalytics measurementId={GA_MEASUREMENT_ID} />}
+        <AnalyticsClickTracker />
       </body>
     </html>
   );

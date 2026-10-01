@@ -6,7 +6,10 @@ const clients = caseStudies.filter((c) => c.logo);
 
 export default function ClientMarquee() {
   return (
-    <div className="relative mt-16 w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+    <div
+      data-analytics-location="client_marquee"
+      className="relative mt-16 w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]"
+    >
       <div className="flex w-max animate-marquee items-center gap-16">
         {[...clients, ...clients].map((client, i) => (
           <Link
