@@ -26,6 +26,15 @@ export const QUOTE_LIMITS = {
 /** Hard cap for the raw JSON body accepted by POST /api/quote (bytes). */
 export const QUOTE_MAX_BODY_BYTES = 16 * 1024;
 
+/** Submissions faster than this (since the form mounted) are rejected. */
+export const QUOTE_MIN_FILL_MS = 3000;
+
+/** Name of the honeypot field (looks like a plausible field to bots). */
+export const QUOTE_HONEYPOT_FIELD = "website";
+
+/** Turnstile widget `action`, checked again by the server. */
+export const QUOTE_TURNSTILE_ACTION = "quote";
+
 // Control chars: C0 range, DEL, C1 range, plus Unicode line/paragraph separators.
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 // Same, but keeps "\n" (U+000A) for multi-line text.
@@ -125,6 +134,12 @@ export const quoteRequestSchema = z.strictObject({
   ...quoteFieldsSchema.shape,
   /** Client-generated UUID, stable across retries of the same submission. */
   idempotencyKey: z.uuid({ error: "Solicitud inválida." }),
+  /** Cloudflare Turnstile token (verified server-side; empty -> 400). */
+  turnstileToken: z.string().max(2048).default(""),
+  /** Honeypot: hidden from humans, must stay empty. */
+  [QUOTE_HONEYPOT_FIELD]: z.string().max(500).default(""),
+  /** Milliseconds between form mount and submit, measured in the browser. */
+  elapsedMs: z.number().int().min(0).max(7 * 24 * 60 * 60 * 1000),
 });
 
 export type QuoteRequest = z.output<typeof quoteRequestSchema>;

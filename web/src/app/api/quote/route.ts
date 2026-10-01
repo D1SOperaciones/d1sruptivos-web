@@ -4,20 +4,28 @@
  * Pipeline (each step can short-circuit with a 4xx/5xx JSON error):
  *  1. Content-Type must be application/json          -> 415
  *  2. Origin, if present, must be same-origin        -> 403
- *  3. Body <= QUOTE_MAX_BODY_BYTES, valid UTF-8 JSON  -> 413 / 400
- *  4. Shared Zod schema (strict, normalized)         -> 400 (+ fieldErrors)
- *  5. Provider config (strict in Vercel Production)  -> 503
- *  6. Idempotency claim                              -> 200 duplicate / 409
- *  7. Internal email + CRM in parallel; the lead counts as captured if at
+ *  3. Rate limit: 5 requests / hour / IP              -> 429 (+ Retry-After)
+ *  4. Body <= QUOTE_MAX_BODY_BYTES, valid UTF-8 JSON  -> 413 / 400
+ *  5. Shared Zod schema (strict, normalized)         -> 400 (+ fieldErrors)
+ *  6. Honeypot empty + minimum fill time             -> 400
+ *  7. Provider config (strict in Vercel Production)  -> 503
+ *  8. Turnstile token verified with Cloudflare       -> 400 / 503
+ *  9. Idempotency claim                              -> 200 duplicate / 409
+ * 10. Internal email + CRM in parallel; the lead counts as captured if at
  *     least one real channel succeeded            -> 200 | 502
- *  8. Prospect confirmation, scheduled with `after()` (never blocks/fails
+ * 11. Prospect confirmation, scheduled with `after()` (never blocks/fails
  *     the response).
  *
  * Errors returned to the client are generic; provider details only go to
  * server logs (redacted, see lib/quote/log.ts).
  */
 import { after, type NextRequest } from "next/server";
-import { QUOTE_MAX_BODY_BYTES, quoteRequestSchema, toFieldErrors } from "@/lib/quote-schema";
+import {
+  QUOTE_MAX_BODY_BYTES,
+  QUOTE_MIN_FILL_MS,
+  quoteRequestSchema,
+  toFieldErrors,
+} from "@/lib/quote-schema";
 import { SITE_URL } from "@/lib/site";
 import { resolveQuoteConfig } from "@/lib/quote/config";
 import { buildGhlPayload, sendLeadToCrm } from "@/lib/quote/crm";
@@ -25,6 +33,8 @@ import { sendConfirmationEmail, sendInternalEmail } from "@/lib/quote/email";
 import { jsonError, jsonOk, isAllowedOrigin, readBodyWithLimit } from "@/lib/quote/http";
 import { claimSubmission, completeSubmission, releaseSubmission } from "@/lib/quote/idempotency";
 import { describeError, logQuote, redactQuote } from "@/lib/quote/log";
+import { checkRateLimit, getClientIp } from "@/lib/quote/rate-limit";
+import { verifyTurnstile } from "@/lib/quote/turnstile";
 
 const GENERIC_INVALID = "No pudimos procesar tu solicitud. Recarga la página e intenta de nuevo.";
 
@@ -36,6 +46,22 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   if (!isAllowedOrigin(request)) {
     return jsonError(403, "forbidden_origin", GENERIC_INVALID);
+  }
+
+  const ip = getClientIp(request);
+  const rate = await checkRateLimit(ip);
+  if (rate.pending) after(rate.pending);
+  if (rate.backend === "upstash-failed-open") {
+    logQuote("error", "rate limit backend failed, allowing request (fail open)");
+  }
+  if (!rate.allowed) {
+    logQuote("warn", "rate limited", { backend: rate.backend });
+    return jsonError(
+      429,
+      "rate_limited",
+      "Recibimos varias solicitudes desde tu conexión. Intenta de nuevo más tarde.",
+      { headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+    );
   }
 
   let raw: string | null;
@@ -68,6 +94,20 @@ export async function POST(request: NextRequest): Promise<Response> {
   }
   const quote = parsed.data;
 
+  // Bot signals. Same generic 400 as other invalid requests (no hint of which
+  // check failed) and nothing is sent.
+  if (quote.website !== "") {
+    logQuote("warn", "honeypot filled, rejected", { key: quote.idempotencyKey });
+    return jsonError(400, "invalid_request", GENERIC_INVALID);
+  }
+  if (quote.elapsedMs < QUOTE_MIN_FILL_MS) {
+    logQuote("warn", "submitted too fast, rejected", {
+      key: quote.idempotencyKey,
+      elapsedMs: quote.elapsedMs,
+    });
+    return jsonError(400, "invalid_request", GENERIC_INVALID);
+  }
+
   const resolved = resolveQuoteConfig();
   if (!resolved.ok) {
     logQuote("error", "MISCONFIGURED: refusing to accept quotes in production", {
@@ -82,6 +122,33 @@ export async function POST(request: NextRequest): Promise<Response> {
   }
   const { config, warnings } = resolved;
   for (const warning of warnings) logQuote(config.strict ? "error" : "warn", warning);
+
+  if (!quote.turnstileToken) {
+    return jsonError(
+      400,
+      "verification_failed",
+      "Completa la verificación de seguridad e intenta de nuevo.",
+    );
+  }
+  const verification = await verifyTurnstile(config.turnstileSecret, quote.turnstileToken, ip);
+  if (!verification.ok) {
+    logQuote(verification.reason === "unavailable" ? "error" : "warn", "turnstile rejected", {
+      key: quote.idempotencyKey,
+      reason: verification.reason,
+      codes: verification.codes,
+    });
+    return verification.reason === "unavailable"
+      ? jsonError(
+          503,
+          "service_unavailable",
+          "No pudimos verificar tu envío en este momento. Intenta de nuevo en unos minutos.",
+        )
+      : jsonError(
+          400,
+          "verification_failed",
+          "La verificación de seguridad expiró o no es válida. Intenta de nuevo.",
+        );
+  }
 
   const claim = await claimSubmission(quote.idempotencyKey);
   if (claim === "duplicate-done") {

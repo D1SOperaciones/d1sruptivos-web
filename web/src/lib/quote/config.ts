@@ -10,6 +10,9 @@
  *    replaced by a console log and the response is flagged `simulated: true`.
  */
 
+import { isUpstashConfigured } from "./rate-limit";
+import { TURNSTILE_TEST_SECRET_KEY, isTurnstileTestSecret } from "./turnstile";
+
 export interface EmailConfig {
   apiKey: string;
   from: string;
@@ -20,6 +23,10 @@ export interface QuoteConfig {
   strict: boolean;
   email: EmailConfig | null;
   crmWebhookUrl: string | null;
+  /** Always set: real secret, or Cloudflare's test secret outside production. */
+  turnstileSecret: string;
+  /** True when the Cloudflare test secret is in use (fallback mode only). */
+  turnstileTestMode: boolean;
 }
 
 /** Vercel Production is the only environment where fallbacks are forbidden. */
@@ -72,21 +79,54 @@ export type ConfigResult =
   | { ok: true; config: QuoteConfig; warnings: string[] }
   | { ok: false; missing: string[] };
 
+function readTurnstileSecret(strict: boolean): { secret: string | null; test: boolean; problem: string | null } {
+  const configured = env("TURNSTILE_SECRET_KEY");
+  if (configured) {
+    if (strict && isTurnstileTestSecret(configured)) {
+      return { secret: null, test: true, problem: "TURNSTILE_SECRET_KEY (Cloudflare test key in production)" };
+    }
+    return { secret: configured, test: isTurnstileTestSecret(configured), problem: null };
+  }
+  if (strict) return { secret: null, test: false, problem: "TURNSTILE_SECRET_KEY" };
+  return { secret: TURNSTILE_TEST_SECRET_KEY, test: true, problem: null };
+}
+
 /**
  * Resolves the configuration for the current request.
  *
- * Strict mode requires email (Resend + addresses). The CRM webhook is NOT a
- * hard requirement: the internal email already carries the full lead, so a
- * missing/broken CRM is logged loudly but does not block the visitor.
+ * Strict mode (fail CLOSED, 503) requires:
+ *  - email (Resend + addresses): without it the lead would be lost;
+ *  - Turnstile secret (real, not a test key): without it the endpoint would
+ *    be an open relay for bots.
+ * Not hard requirements (logged as errors in production, request continues):
+ *  - CRM webhook: the internal email already carries the full lead;
+ *  - Upstash: the in-memory limiter still applies per instance and Turnstile
+ *    is the real gate. Blocking every prospect because Redis is not set up
+ *    would cost real leads for a marginal gain.
  */
 export function resolveQuoteConfig(): ConfigResult {
   const strict = isStrictEnvironment();
   const email = readEmailConfig();
   const crm = readCrmWebhookUrl();
+  const turnstile = readTurnstileSecret(strict);
   const warnings: string[] = [];
 
-  if (strict && !email.config) {
-    return { ok: false, missing: email.missing };
+  if (strict && (!email.config || !turnstile.secret)) {
+    const missing = [...(email.config ? [] : email.missing)];
+    if (turnstile.problem) missing.push(turnstile.problem);
+    return { ok: false, missing };
+  }
+  if (!turnstile.secret) {
+    // Unreachable outside strict mode; keeps the type narrow.
+    return { ok: false, missing: [turnstile.problem ?? "TURNSTILE_SECRET_KEY"] };
+  }
+  if (turnstile.test) warnings.push("Turnstile using a Cloudflare TEST secret (not for production)");
+  if (!isUpstashConfigured()) {
+    warnings.push(
+      strict
+        ? "UPSTASH_REDIS_REST_URL/TOKEN missing in production: rate limit and de-duplication are per-instance only"
+        : "rate limit and de-duplication in memory (no Upstash)",
+    );
   }
   if (!email.config) warnings.push(`email simulated (missing: ${email.missing.join(", ")})`);
   if (!crm.url) {
@@ -99,7 +139,13 @@ export function resolveQuoteConfig(): ConfigResult {
 
   return {
     ok: true,
-    config: { strict, email: email.config, crmWebhookUrl: crm.url },
+    config: {
+      strict,
+      email: email.config,
+      crmWebhookUrl: crm.url,
+      turnstileSecret: turnstile.secret,
+      turnstileTestMode: turnstile.test,
+    },
     warnings,
   };
 }
