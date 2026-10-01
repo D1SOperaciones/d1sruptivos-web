@@ -54,17 +54,66 @@ export type TurnstileResult =
   | { ok: true }
   | { ok: false; reason: "invalid" | "unavailable"; codes: string[] };
 
-interface SiteverifyResponse {
+export interface SiteverifyResponse {
   success?: boolean;
   "error-codes"?: string[];
   action?: string;
   hostname?: string;
 }
 
+export interface TurnstileExpectations {
+  /**
+   * Required `action`. `null` skips the check: ONLY for Cloudflare's test
+   * secret, whose responses carry no `action`. With a real secret every token
+   * has an action (empty string if the widget set none), so an absent or
+   * different action means the token was minted by another widget or page.
+   */
+  action: string | null;
+  /**
+   * Hostnames the widget may have been solved on. `null` skips the check
+   * (outside production, where previews have per-deployment hostnames).
+   */
+  hostnames: readonly string[] | null;
+}
+
+/** Pure check of a siteverify response (exported for tests). */
+export function evaluateSiteverify(
+  data: SiteverifyResponse,
+  expected: TurnstileExpectations,
+): TurnstileResult {
+  const codes = Array.isArray(data["error-codes"]) ? data["error-codes"].slice(0, 5) : [];
+  if (data.success !== true) {
+    // internal-error is Cloudflare-side; anything else is a bad/expired/reused token.
+    return { ok: false, reason: codes.includes("internal-error") ? "unavailable" : "invalid", codes };
+  }
+  if (expected.action !== null && data.action !== expected.action) {
+    return { ok: false, reason: "invalid", codes: ["action-mismatch"] };
+  }
+  if (expected.hostnames !== null) {
+    const hostname = typeof data.hostname === "string" ? data.hostname.toLowerCase() : "";
+    if (!expected.hostnames.includes(hostname)) {
+      return { ok: false, reason: "invalid", codes: ["hostname-mismatch"] };
+    }
+  }
+  return { ok: true };
+}
+
+/**
+ * Hostnames accepted in production: the canonical host plus its apex/www
+ * twin (the apex redirects to www in Vercel, but the widget could load on
+ * either one while DNS changes propagate).
+ */
+export function allowedTurnstileHostnames(siteUrl: string): string[] {
+  const host = new URL(siteUrl).hostname.toLowerCase();
+  const twin = host.startsWith("www.") ? host.slice(4) : `www.${host}`;
+  return [host, twin];
+}
+
 export async function verifyTurnstile(
   secret: string,
   token: string,
   remoteIp: string | null,
+  expected: TurnstileExpectations,
 ): Promise<TurnstileResult> {
   const body = new URLSearchParams({ secret, response: token });
   if (remoteIp && remoteIp !== "unknown") body.set("remoteip", remoteIp);
@@ -82,14 +131,5 @@ export async function verifyTurnstile(
   } catch {
     return { ok: false, reason: "unavailable", codes: ["network_error"] };
   }
-
-  const codes = Array.isArray(data["error-codes"]) ? data["error-codes"].slice(0, 5) : [];
-  if (data.success !== true) {
-    // internal-error is Cloudflare-side; anything else is a bad/expired/reused token.
-    return { ok: false, reason: codes.includes("internal-error") ? "unavailable" : "invalid", codes };
-  }
-  if (data.action && data.action !== TURNSTILE_ACTION) {
-    return { ok: false, reason: "invalid", codes: ["action-mismatch"] };
-  }
-  return { ok: true };
+  return evaluateSiteverify(data, expected);
 }

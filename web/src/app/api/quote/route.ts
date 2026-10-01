@@ -34,7 +34,7 @@ import { jsonError, jsonOk, isAllowedOrigin, readBodyWithLimit } from "@/lib/quo
 import { claimSubmission, completeSubmission, releaseSubmission } from "@/lib/quote/idempotency";
 import { describeError, logQuote, redactQuote } from "@/lib/quote/log";
 import { checkRateLimit, getClientIp } from "@/lib/quote/rate-limit";
-import { verifyTurnstile } from "@/lib/quote/turnstile";
+import { TURNSTILE_ACTION, allowedTurnstileHostnames, verifyTurnstile } from "@/lib/quote/turnstile";
 
 const GENERIC_INVALID = "No pudimos procesar tu solicitud. Recarga la página e intenta de nuevo.";
 
@@ -130,7 +130,11 @@ export async function POST(request: NextRequest): Promise<Response> {
       "Completa la verificación de seguridad e intenta de nuevo.",
     );
   }
-  const verification = await verifyTurnstile(config.turnstileSecret, quote.turnstileToken, ip);
+  const verification = await verifyTurnstile(config.turnstileSecret, quote.turnstileToken, ip, {
+    // Cloudflare's test secret returns no action/hostname; real tokens must match.
+    action: config.turnstileTestMode ? null : TURNSTILE_ACTION,
+    hostnames: config.strict ? allowedTurnstileHostnames(SITE_URL) : null,
+  });
   if (!verification.ok) {
     logQuote(verification.reason === "unavailable" ? "error" : "warn", "turnstile rejected", {
       key: quote.idempotencyKey,
