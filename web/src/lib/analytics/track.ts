@@ -5,7 +5,8 @@
  *   track("click_whatsapp", { location: "floating_button" });
  *
  * Rules enforced here (callers do not need to care):
- *  - Nothing is sent without consent for the category (GA4 -> analytics).
+ *  - Nothing is sent without consent for the category (GA4 -> analytics,
+ *    Meta Pixel -> marketing).
  *  - Without a configured GA4 ID nothing is sent; in `next dev` the event is
  *    logged to the console instead.
  *  - Never pass personal data (name, email, phone, message, free text typed
@@ -14,7 +15,7 @@
  * Browser-only: call it from event handlers / effects in Client Components.
  */
 import { hasConsent } from "@/lib/consent/browser";
-import { GA_MEASUREMENT_ID, IS_DEV } from "./config";
+import { GA_MEASUREMENT_ID, IS_DEV, META_PIXEL_ID } from "./config";
 
 /** Events and their params (input shape, before GA4 serialization). */
 export interface AnalyticsEventMap {
@@ -69,8 +70,49 @@ function sendToGa4(event: AnalyticsEventName, params: GaParams): void {
   devLog(event, params, "sent to GA4");
 }
 
-export function track<E extends AnalyticsEventName>(event: E, params: AnalyticsEventMap[E]): void {
+export interface TrackOptions {
+  /**
+   * Deduplication id shared with the server-side Conversions API. For
+   * `generate_lead` it MUST be the `idempotencyKey` sent to POST /api/quote
+   * (docs/meta-pixel-capi.md). Never sent to GA4.
+   */
+  eventId?: string;
+}
+
+/** Our events that are also Meta standard events. Others stay GA4-only. */
+const META_EVENTS: Partial<Record<AnalyticsEventName, string>> = {
+  generate_lead: "Lead",
+};
+
+function sendToMeta(event: AnalyticsEventName, options: TrackOptions): void {
+  const metaEvent = META_EVENTS[event];
+  if (!metaEvent) return;
+  const label = `${event} -> Meta ${metaEvent}`;
+  if (!META_PIXEL_ID) {
+    devLog(label, options, "Meta Pixel not configured: not sent");
+    return;
+  }
+  if (!hasConsent("marketing")) {
+    devLog(label, options, "no marketing consent: not sent");
+    return;
+  }
+  if (!window.fbq) {
+    devLog(label, options, "Meta Pixel not initialized: not sent");
+    return;
+  }
+  // No custom data: services/budget stay in GA4; nothing personal goes to Meta.
+  if (options.eventId) window.fbq("track", metaEvent, {}, { eventID: options.eventId });
+  else window.fbq("track", metaEvent);
+  devLog(label, options, "sent to Meta Pixel");
+}
+
+export function track<E extends AnalyticsEventName>(
+  event: E,
+  params: AnalyticsEventMap[E],
+  options: TrackOptions = {},
+): void {
   if (typeof window === "undefined") return;
   const serialize = toGaParams[event] as (p: AnalyticsEventMap[E]) => GaParams;
   sendToGa4(event, serialize(params));
+  sendToMeta(event, options);
 }

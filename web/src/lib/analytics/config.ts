@@ -23,5 +23,12 @@ export const GA_MEASUREMENT_ID = readId(
   "NEXT_PUBLIC_GA_MEASUREMENT_ID",
 );
 
+/** Meta Pixel (dataset) ID, digits only, e.g. "123456789012345". */
+export const META_PIXEL_ID = readId(
+  process.env.NEXT_PUBLIC_META_PIXEL_ID,
+  /^\d{8,20}$/,
+  "NEXT_PUBLIC_META_PIXEL_ID",
+);
+
 /** True in `next dev` (events are logged to the console there). */
 export const IS_DEV = process.env.NODE_ENV === "development";
