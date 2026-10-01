@@ -15,7 +15,7 @@ Agencia digital (México). Sitio de marca + portafolio + captación de leads.
 - Tailwind CSS v4 (`@tailwindcss/postcss`, tokens en `src/app/globals.css`).
 - Fuentes: Luam local (`next/font/local`) + Inter (`next/font/google`).
 - ESLint 9 flat config (`eslint-config-next` core-web-vitals + typescript).
-- Deploy objetivo: Vercel. Sin tests todavía.
+- Deploy: Vercel (Root Directory `web`). Tests E2E: Playwright con Chrome del sistema (`npm run test:e2e`).
 - Contenido: todo en `web/src/lib/data.ts` (servicios, `caseStudies`, `team`, `serviceOptions`).
 
 ## Qué ya existe
@@ -26,7 +26,7 @@ Agencia digital (México). Sitio de marca + portafolio + captación de leads.
 - **`/portafolio/[slug]`**: 7 casos (Sunflower Garden, Romero Flower Shop, MTS Luxury Travels, MiLoveUp, CliniqUp, COMEXI, Capital Ferretera) con color de marca, logo y galería. Ya usa `generateStaticParams`, `generateMetadata` básico y `notFound()`.
 - **Sunflower Garden** es el caso completo de referencia: ubicación, cliente desde 2021, link real, 3 `StatBadge`, `CaseStudyTimeline` de 6 etapas, 8 chips de servicios, testimonio y CTA propio.
 - `src/app/opengraph-image.tsx` global (estático).
-- **Pendiente transversal:** `siteUrl = "https://tu-dominio.com"` en `src/app/layout.tsx`.
+- URL del sitio: constante única `SITE_URL` en `src/lib/site.ts` (canónico `https://www.d1sruptivos.com`).
 
 ## Checklist de lanzamiento
 
