@@ -1,8 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { serviceOptions } from "@/lib/data";
+import { budgetRanges, serviceOptions } from "@/lib/data";
+import {
+  quoteFieldsSchema,
+  toFieldErrors,
+  type QuoteFieldErrors,
+  type QuoteFieldsInput,
+} from "@/lib/quote-schema";
 
 interface FormState {
   name: string;
@@ -24,20 +30,74 @@ const initialState: FormState = {
   message: "",
 };
 
-const budgetRanges = [
-  "Menos de $15,000 MXN",
-  "$15,000 - $35,000 MXN",
-  "$35,000 - $75,000 MXN",
-  "Más de $75,000 MXN",
-  "Prefiero platicarlo primero",
-];
+type Status = "idle" | "submitting" | "success" | "error";
 
-type Status = "idle" | "submitting" | "success";
+const QUOTE_ENDPOINT = "/api/quote";
+
+/** UI copy per server outcome. Server messages are never rendered verbatim. */
+const errorMessages = {
+  validation: "Revisa los campos marcados e intenta de nuevo.",
+  invalid: "No pudimos procesar tu solicitud. Recarga la página e intenta de nuevo.",
+  inProgress: "Tu solicitud se está procesando. Espera unos segundos e intenta de nuevo.",
+  rateLimited:
+    "Recibimos varias solicitudes desde tu conexión. Espera un rato e intenta de nuevo, o escríbenos por redes sociales.",
+  unavailable:
+    "El formulario no está disponible en este momento. Intenta más tarde o escríbenos por redes sociales.",
+  generic: "No pudimos enviar tu solicitud. Revisa tu conexión e intenta de nuevo.",
+} as const;
+
+/** RFC 4122 v4 UUID; falls back to getRandomValues on older browsers. */
+function newIdempotencyKey(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+interface ErrorBody {
+  fieldErrors?: QuoteFieldErrors;
+}
+
+async function readErrorBody(res: Response): Promise<ErrorBody> {
+  try {
+    const data: unknown = await res.json();
+    if (data && typeof data === "object" && "fieldErrors" in data) {
+      const fieldErrors = (data as { fieldErrors: unknown }).fieldErrors;
+      if (fieldErrors && typeof fieldErrors === "object") {
+        const clean: QuoteFieldErrors = {};
+        for (const [k, v] of Object.entries(fieldErrors)) {
+          if (typeof v === "string" && k in initialState) clean[k as keyof QuoteFieldErrors] = v;
+        }
+        return { fieldErrors: clean };
+      }
+    }
+  } catch {
+    // Non-JSON error body: ignore, the status code is enough.
+  }
+  return {};
+}
+
+function messageForStatus(status: number, hasFieldErrors: boolean): string {
+  if (status === 400 && hasFieldErrors) return errorMessages.validation;
+  if (status === 409) return errorMessages.inProgress;
+  if (status === 429) return errorMessages.rateLimited;
+  if (status === 503) return errorMessages.unavailable;
+  if (status >= 400 && status < 500) return errorMessages.invalid;
+  return errorMessages.generic;
+}
 
 export default function QuoteForm() {
   const [form, setForm] = useState<FormState>(initialState);
-  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  const [errors, setErrors] = useState<QuoteFieldErrors>({});
   const [status, setStatus] = useState<Status>("idle");
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [simulated, setSimulated] = useState(false);
+  // One key per form instance, reused on retries so the server can de-duplicate.
+  const idempotencyKeyRef = useRef<string | null>(null);
+  // Synchronous guard against double submits (Enter + click, double click).
+  const inFlightRef = useRef(false);
 
   function updateField<K extends keyof FormState>(field: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -54,54 +114,89 @@ export default function QuoteForm() {
     setErrors((prev) => ({ ...prev, services: undefined }));
   }
 
-  function validate(): boolean {
-    const next: Partial<Record<keyof FormState, string>> = {};
-
-    if (!form.name.trim()) next.name = "Cuéntanos tu nombre completo.";
-    if (!form.company.trim()) next.company = "¿Cómo se llama tu empresa o marca?";
-    if (!form.email.trim()) {
-      next.email = "Necesitamos un email para contactarte.";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      next.email = "Ese email no parece válido.";
-    }
-    if (!form.phone.trim()) next.phone = "Déjanos un teléfono o WhatsApp.";
-    if (form.services.length === 0) next.services = "Selecciona al menos un servicio.";
-    if (!form.message.trim()) next.message = "Cuéntanos brevemente sobre tu proyecto.";
-
-    setErrors(next);
-    return Object.keys(next).length === 0;
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!validate()) return;
+    if (inFlightRef.current) return;
 
+    const input: QuoteFieldsInput = form;
+    const parsed = quoteFieldsSchema.safeParse(input);
+    if (!parsed.success) {
+      setErrors(toFieldErrors(parsed.error));
+      return;
+    }
+    setErrors({});
+
+    idempotencyKeyRef.current ??= newIdempotencyKey();
+    inFlightRef.current = true;
     setStatus("submitting");
-    // Simulación de envío: aún no hay backend/servicio de formularios conectado.
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    setStatus("success");
+    setSubmitError(null);
+
+    try {
+      const res = await fetch(QUOTE_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...parsed.data, idempotencyKey: idempotencyKeyRef.current }),
+      });
+
+      if (res.ok) {
+        const data: unknown = await res.json().catch(() => null);
+        setSimulated(
+          !!data && typeof data === "object" && "simulated" in data && data.simulated === true,
+        );
+        setStatus("success");
+        return;
+      }
+
+      const body = await readErrorBody(res);
+      const hasFieldErrors = !!body.fieldErrors && Object.keys(body.fieldErrors).length > 0;
+      if (hasFieldErrors) setErrors(body.fieldErrors ?? {});
+      setSubmitError(messageForStatus(res.status, hasFieldErrors));
+      setStatus("error");
+    } catch {
+      setSubmitError(errorMessages.generic);
+      setStatus("error");
+    } finally {
+      inFlightRef.current = false;
+    }
   }
 
   if (status === "success") {
     return (
-      <div className="rounded-2xl border border-primary/40 bg-primary/10 p-8 text-center">
+      <div
+        role="status"
+        className="rounded-2xl border border-primary/40 bg-primary/10 p-8 text-center"
+      >
         <h2 className="font-heading text-2xl font-bold uppercase">
           ¡Cotización enviada!
         </h2>
         <p className="mt-3 text-white/70">
-          Gracias {form.name.split(" ")[0]}, recibimos tu solicitud. Te
+          Gracias {form.name.trim().split(" ")[0]}, recibimos tu solicitud. Te
           contactaremos pronto para platicar sobre tu proyecto.
         </p>
+        {simulated && (
+          <p className="mt-4 text-xs text-white/40">
+            Modo de prueba: el servidor no tiene llaves configuradas y no se envió ningún correo.
+          </p>
+        )}
       </div>
     );
   }
 
+  const submitting = status === "submitting";
+
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      aria-busy={submitting}
+      className="space-y-6"
+    >
       <div className="grid gap-6 sm:grid-cols-2">
         <Field label="Nombre completo" error={errors.name}>
           <input
             type="text"
+            name="name"
+            autoComplete="name"
             value={form.name}
             onChange={(e) => updateField("name", e.target.value)}
             className={inputClass(!!errors.name)}
@@ -112,6 +207,8 @@ export default function QuoteForm() {
         <Field label="Empresa / marca" error={errors.company}>
           <input
             type="text"
+            name="company"
+            autoComplete="organization"
             value={form.company}
             onChange={(e) => updateField("company", e.target.value)}
             className={inputClass(!!errors.company)}
@@ -122,6 +219,8 @@ export default function QuoteForm() {
         <Field label="Email" error={errors.email}>
           <input
             type="email"
+            name="email"
+            autoComplete="email"
             value={form.email}
             onChange={(e) => updateField("email", e.target.value)}
             className={inputClass(!!errors.email)}
@@ -132,6 +231,8 @@ export default function QuoteForm() {
         <Field label="Teléfono / WhatsApp" error={errors.phone}>
           <input
             type="tel"
+            name="phone"
+            autoComplete="tel"
             value={form.phone}
             onChange={(e) => updateField("phone", e.target.value)}
             className={inputClass(!!errors.phone)}
@@ -163,11 +264,11 @@ export default function QuoteForm() {
         {errors.services && <p className="mt-2 text-xs text-red-400">{errors.services}</p>}
       </fieldset>
 
-      <Field label="Presupuesto estimado (opcional)">
+      <Field label="Presupuesto estimado (opcional)" error={errors.budget}>
         <select
           value={form.budget}
           onChange={(e) => updateField("budget", e.target.value)}
-          className={inputClass(false)}
+          className={inputClass(!!errors.budget)}
         >
           <option value="">Selecciona un rango</option>
           {budgetRanges.map((range) => (
@@ -188,14 +289,23 @@ export default function QuoteForm() {
         />
       </Field>
 
+      {status === "error" && submitError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm text-red-200"
+        >
+          {submitError}
+        </div>
+      )}
+
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
         <button
           type="submit"
-          disabled={status === "submitting"}
+          disabled={submitting}
           aria-describedby="quote-privacy-note"
           className="glow-cta w-full shrink-0 rounded-full bg-primary px-8 py-3.5 text-sm font-semibold text-white hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
-          {status === "submitting" ? "Enviando..." : "Enviar solicitud"}
+          {submitting ? "Enviando..." : status === "error" ? "Reintentar envío" : "Enviar solicitud"}
         </button>
         <p id="quote-privacy-note" className="text-xs text-white/50">
           Al enviar aceptas nuestro{" "}
