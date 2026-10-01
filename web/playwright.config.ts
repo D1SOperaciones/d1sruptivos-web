@@ -63,6 +63,7 @@ export default defineConfig({
     // reaches Google or Meta. These override any value in .env.local.
     env: {
       NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-E2ETEST000",
+      NEXT_PUBLIC_META_PIXEL_ID: "100000000000001",
     },
   },
 });
