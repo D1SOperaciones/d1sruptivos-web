@@ -23,7 +23,7 @@ Tiempo estimado: 15-20 minutos. No requiere tocar DNS (eso es `docs/dominio-dns.
 ### Plan de Vercel
 
 - El plan **Hobby es solo para uso personal / no comercial**. El sitio de una agencia es uso comercial, así que corresponde **Pro**. Confirma el plan antes de importar. **Pendiente humano.**
-- El repo es privado y pertenece a la organización de GitHub `D1SOperaciones`; la integración de GitHub de Vercel debe tener acceso a esa organización (paso 1).
+- El repo es privado y pertenece a la cuenta personal de GitHub `D1SOperaciones` (no es una organización); la integración de GitHub de Vercel debe tener acceso a ese repo (paso 1).
 
 ---
 
@@ -31,8 +31,8 @@ Tiempo estimado: 15-20 minutos. No requiere tocar DNS (eso es `docs/dominio-dns.
 
 1. Entra a <https://vercel.com/dashboard> con la cuenta del equipo D1SRUPTIVOS.
 2. **Add New… → Project**.
-3. En "Import Git Repository", si no aparece `d1sruptivos-web`: **Adjust GitHub App Permissions** → elige la organización `D1SOperaciones` → *Only select repositories* → marca `d1sruptivos-web` → **Save**.
-   - Necesitas ser *owner* de la organización en GitHub o que un owner apruebe la instalación.
+3. En "Import Git Repository", si no aparece `d1sruptivos-web`: **Adjust GitHub App Permissions** → elige la cuenta `D1SOperaciones` → *Only select repositories* → marca `d1sruptivos-web` → **Save**.
+   - Debes hacerlo con la sesión de GitHub `D1SOperaciones` (dueña del repo).
 4. Vuelve a Vercel; el repo ya aparece. Pulsa **Import**.
 
 ## 2. Configurar el proyecto (pantalla "Configure Project")
