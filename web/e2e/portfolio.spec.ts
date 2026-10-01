@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { caseStudies } from "../src/lib/data";
 import { expectNoHorizontalOverflow } from "./helpers";
 
