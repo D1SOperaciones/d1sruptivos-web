@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { budgetRanges, serviceOptions } from "@/lib/data";
 import TurnstileWidget from "./TurnstileWidget";
+import { track } from "@/lib/analytics/track";
 import {
   QUOTE_HONEYPOT_FIELD,
   QUOTE_TURNSTILE_ACTION,
@@ -193,6 +194,8 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
           !!data && typeof data === "object" && "simulated" in data && data.simulated === true,
         );
         setStatus("success");
+        // Conversion: selected options only, never personal data.
+        track("generate_lead", { services: parsed.data.services, budget: parsed.data.budget });
         return;
       }
 
