@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { isStrictEnvironment } from "@/lib/quote/config";
+import { resolveTurnstileSiteKey } from "@/lib/quote/turnstile";
 import QuoteForm from "./QuoteForm";
 
 export const metadata: Metadata = {
@@ -30,7 +32,7 @@ export default function CotizarPage() {
         </p>
 
         <div className="mt-12">
-          <QuoteForm />
+          <QuoteForm turnstileSiteKey={resolveTurnstileSiteKey(isStrictEnvironment())} />
         </div>
       </div>
     </section>

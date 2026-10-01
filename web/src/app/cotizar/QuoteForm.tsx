@@ -1,9 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { budgetRanges, serviceOptions } from "@/lib/data";
+import TurnstileWidget from "./TurnstileWidget";
 import {
+  QUOTE_HONEYPOT_FIELD,
+  QUOTE_TURNSTILE_ACTION,
   quoteFieldsSchema,
   toFieldErrors,
   type QuoteFieldErrors,
@@ -44,6 +47,9 @@ const errorMessages = {
   unavailable:
     "El formulario no está disponible en este momento. Intenta más tarde o escríbenos por redes sociales.",
   generic: "No pudimos enviar tu solicitud. Revisa tu conexión e intenta de nuevo.",
+  verification: "Completa la verificación de seguridad (arriba del botón) e intenta de nuevo.",
+  verificationUnavailable:
+    "La verificación de seguridad no cargó. Desactiva bloqueadores para este sitio, recarga la página o escríbenos por redes sociales.",
 } as const;
 
 /** RFC 4122 v4 UUID; falls back to getRandomValues on older browsers. */
@@ -58,29 +64,34 @@ function newIdempotencyKey(): string {
 
 interface ErrorBody {
   fieldErrors?: QuoteFieldErrors;
+  verificationFailed?: boolean;
 }
 
 async function readErrorBody(res: Response): Promise<ErrorBody> {
+  const out: ErrorBody = {};
   try {
     const data: unknown = await res.json();
-    if (data && typeof data === "object" && "fieldErrors" in data) {
+    if (!data || typeof data !== "object") return out;
+    if ("error" in data && data.error === "verification_failed") out.verificationFailed = true;
+    if ("fieldErrors" in data) {
       const fieldErrors = (data as { fieldErrors: unknown }).fieldErrors;
       if (fieldErrors && typeof fieldErrors === "object") {
         const clean: QuoteFieldErrors = {};
         for (const [k, v] of Object.entries(fieldErrors)) {
           if (typeof v === "string" && k in initialState) clean[k as keyof QuoteFieldErrors] = v;
         }
-        return { fieldErrors: clean };
+        out.fieldErrors = clean;
       }
     }
   } catch {
     // Non-JSON error body: ignore, the status code is enough.
   }
-  return {};
+  return out;
 }
 
-function messageForStatus(status: number, hasFieldErrors: boolean): string {
+function messageForStatus(status: number, body: ErrorBody, hasFieldErrors: boolean): string {
   if (status === 400 && hasFieldErrors) return errorMessages.validation;
+  if (status === 400 && body.verificationFailed) return errorMessages.verification;
   if (status === 409) return errorMessages.inProgress;
   if (status === 429) return errorMessages.rateLimited;
   if (status === 503) return errorMessages.unavailable;
@@ -88,16 +99,32 @@ function messageForStatus(status: number, hasFieldErrors: boolean): string {
   return errorMessages.generic;
 }
 
-export default function QuoteForm() {
+export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: string | null }) {
   const [form, setForm] = useState<FormState>(initialState);
   const [errors, setErrors] = useState<QuoteFieldErrors>({});
   const [status, setStatus] = useState<Status>("idle");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [simulated, setSimulated] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  // Honeypot value: humans never see the field, bots tend to fill it.
+  const [honeypot, setHoneypot] = useState("");
   // One key per form instance, reused on retries so the server can de-duplicate.
   const idempotencyKeyRef = useRef<string | null>(null);
   // Synchronous guard against double submits (Enter + click, double click).
   const inFlightRef = useRef(false);
+  // When the form became interactive (for the minimum fill time check).
+  const mountedAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    mountedAtRef.current = performance.now();
+  }, []);
+
+  const handleToken = useCallback((token: string | null) => {
+    setTurnstileToken(token);
+    if (token) setTurnstileFailed(false);
+  }, []);
+  const handleTurnstileError = useCallback(() => setTurnstileFailed(true), []);
 
   function updateField<K extends keyof FormState>(field: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -126,16 +153,38 @@ export default function QuoteForm() {
     }
     setErrors({});
 
+    if (!turnstileSiteKey || turnstileFailed) {
+      setSubmitError(errorMessages.verificationUnavailable);
+      setStatus("error");
+      return;
+    }
+    if (!turnstileToken) {
+      setSubmitError(errorMessages.verification);
+      setStatus("error");
+      return;
+    }
+
     idempotencyKeyRef.current ??= newIdempotencyKey();
     inFlightRef.current = true;
     setStatus("submitting");
     setSubmitError(null);
 
+    const elapsedMs = Math.max(
+      0,
+      Math.round(performance.now() - (mountedAtRef.current ?? performance.now())),
+    );
+
     try {
       const res = await fetch(QUOTE_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...parsed.data, idempotencyKey: idempotencyKeyRef.current }),
+        body: JSON.stringify({
+          ...parsed.data,
+          idempotencyKey: idempotencyKeyRef.current,
+          turnstileToken,
+          [QUOTE_HONEYPOT_FIELD]: honeypot,
+          elapsedMs,
+        }),
       });
 
       if (res.ok) {
@@ -150,11 +199,16 @@ export default function QuoteForm() {
       const body = await readErrorBody(res);
       const hasFieldErrors = !!body.fieldErrors && Object.keys(body.fieldErrors).length > 0;
       if (hasFieldErrors) setErrors(body.fieldErrors ?? {});
-      setSubmitError(messageForStatus(res.status, hasFieldErrors));
+      setSubmitError(messageForStatus(res.status, body, hasFieldErrors));
       setStatus("error");
+      // Turnstile tokens are single-use: get a fresh one for the retry.
+      setTurnstileToken(null);
+      setTurnstileReset((n) => n + 1);
     } catch {
       setSubmitError(errorMessages.generic);
       setStatus("error");
+      setTurnstileToken(null);
+      setTurnstileReset((n) => n + 1);
     } finally {
       inFlightRef.current = false;
     }
@@ -189,6 +243,7 @@ export default function QuoteForm() {
       onSubmit={handleSubmit}
       noValidate
       aria-busy={submitting}
+      data-verification={turnstileToken ? "ready" : "pending"}
       className="space-y-6"
     >
       <div className="grid gap-6 sm:grid-cols-2">
@@ -288,6 +343,34 @@ export default function QuoteForm() {
           placeholder="¿Qué necesitas lograr con este proyecto?"
         />
       </Field>
+
+      {/*
+        Honeypot: off-screen (not display:none, which some bots skip), hidden
+        from assistive tech and out of the tab order. Must stay empty.
+      */}
+      <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+        <label>
+          No llenes este campo
+          <input
+            type="text"
+            name={QUOTE_HONEYPOT_FIELD}
+            tabIndex={-1}
+            autoComplete="off"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+          />
+        </label>
+      </div>
+
+      {turnstileSiteKey && (
+        <TurnstileWidget
+          siteKey={turnstileSiteKey}
+          action={QUOTE_TURNSTILE_ACTION}
+          resetSignal={turnstileReset}
+          onToken={handleToken}
+          onError={handleTurnstileError}
+        />
+      )}
 
       {status === "error" && submitError && (
         <div
