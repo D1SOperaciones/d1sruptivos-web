@@ -159,10 +159,13 @@ Comportamiento por entorno:
 
 | Capa | Dónde | Qué hace | Si falta la cuenta |
 | --- | --- | --- | --- |
-| Cloudflare Turnstile | `cotizar/TurnstileWidget.tsx` + `lib/quote/turnstile.ts` | Widget "Managed" (oscuro, en español, `action=quote`). El script solo se carga en `/cotizar`. El servidor valida el token con `siteverify` (timeout 5 s), rechaza tokens de otra `action` y los tokens son de un solo uso (la UI pide uno nuevo tras cada error). | Local/Preview: claves de prueba oficiales de Cloudflare (siempre pasan; el widget muestra "Solo para pruebas"). Producción: **falla cerrado** (503). |
+| Cloudflare Turnstile | `cotizar/TurnstileWidget.tsx` + `lib/quote/turnstile.ts` | Widget "Managed" (oscuro, en español, `action=quote`). El script solo se carga en `/cotizar`. El servidor valida el token con `siteverify` (timeout 5 s), exige `action=quote` exacta (un token sin `action` o de otra se rechaza; solo se omite con la clave de prueba, que no devuelve `action`), en producción exige `hostname` = `www.d1sruptivos.com` o `d1sruptivos.com`, y los tokens son de un solo uso (la UI pide uno nuevo tras cada error). | Local/Preview sin proveedores: claves de prueba oficiales de Cloudflare (siempre pasan; el widget muestra "Solo para pruebas"). Producción: **falla cerrado** (503). Cualquier deploy de Vercel (p. ej. Preview) con Resend o GHL configurados y sin secreto real: también 503 (si no, la URL de preview sería un relay abierto). |
 | Honeypot | Campo `website` en `QuoteForm.tsx` | Fuera de pantalla, `aria-hidden`, `tabIndex=-1`, `autocomplete=off`. Si llega con texto → 400 genérico. | — |
 | Tiempo mínimo | `elapsedMs` (medido en el navegador) | Menos de 3 s desde que cargó el formulario → 400 genérico. Es una señal débil (falsificable por un bot que haga POST directo); el filtro fuerte es Turnstile. | — |
 | Rate limit | `lib/quote/rate-limit.ts` | 5 peticiones/hora por IP (ventana deslizante). La IP se guarda como hash SHA-256 truncado. 429 + `Retry-After`; la UI muestra un mensaje amable. | Sin Upstash: limitador en memoria por instancia. En producción sigue funcionando y registra un error en cada envío. Si Upstash falla o tarda > 2 s: **falla abierto** (permite) y registra error. |
+| Límite por destinatario | `lib/quote/confirmation-limit.ts` | Máximo 2 correos de confirmación por dirección (hash) cada 24 h, para que nadie use el formulario para bombardear un buzón ajeno. El lead se entrega igual; solo se omite la confirmación. | Sin Upstash: en memoria por instancia. Si Upstash falla: **falla cerrado** (no manda la confirmación). |
+| Contenido de la confirmación | `lib/quote/email.ts` (`firstNameOf`) | Solo incluye el primer nombre si parece un nombre (letras, apóstrofo, guion, inicial con punto; ≤ 24 caracteres). Si trae dígitos, `/`, `@`, `:`, `www` o algo tipo `dominio.com`, el saludo es genérico ("¡Gracias!"). Nunca incluye mensaje ni empresa. | — |
+| Tiempos máximos | `lib/quote/redis.ts`, `route.ts` | Upstash: 1.5 s por comando y 1 reintento. La función completa (incluido `after()`) tiene `maxDuration = 30` s, porque el SDK de Resend no tiene timeout propio. | — |
 
 **Decisión fail-closed / fail-open** (para revisión de `security-engineer`):
 
@@ -180,7 +183,7 @@ Comportamiento por entorno:
 
 1. <https://console.upstash.com> → **Create Database** (Redis), región `us-east-1` (cerca de las funciones de Vercel), plan gratuito.
 2. En la pestaña **REST API** copiar `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` a Vercel (Production) y redeploy.
-3. Las claves usan el prefijo `d1s:quote:` (`rl` para el rate limit, `idem` para la idempotencia).
+3. Las claves usan el prefijo `d1s:quote:` (`rl` para el rate limit, `rc` para el límite de confirmaciones por destinatario, `idem` para la idempotencia).
 
 ---
 
