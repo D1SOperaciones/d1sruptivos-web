@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { serviceOptions } from "@/lib/data";
 
 interface FormState {
@@ -187,13 +188,26 @@ export default function QuoteForm() {
         />
       </Field>
 
-      <button
-        type="submit"
-        disabled={status === "submitting"}
-        className="glow-cta w-full rounded-full bg-primary px-8 py-3.5 text-sm font-semibold text-white hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-      >
-        {status === "submitting" ? "Enviando..." : "Enviar solicitud"}
-      </button>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+        <button
+          type="submit"
+          disabled={status === "submitting"}
+          aria-describedby="quote-privacy-note"
+          className="glow-cta w-full shrink-0 rounded-full bg-primary px-8 py-3.5 text-sm font-semibold text-white hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+        >
+          {status === "submitting" ? "Enviando..." : "Enviar solicitud"}
+        </button>
+        <p id="quote-privacy-note" className="text-xs text-white/50">
+          Al enviar aceptas nuestro{" "}
+          <Link
+            href="/aviso-de-privacidad"
+            className="font-semibold text-white/80 underline underline-offset-2 transition-colors hover:text-white"
+          >
+            Aviso de privacidad
+          </Link>
+          .
+        </p>
+      </div>
     </form>
   );
 }
