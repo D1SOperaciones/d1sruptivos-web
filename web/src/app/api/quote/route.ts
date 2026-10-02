@@ -20,7 +20,8 @@
  *     the lead AND the visitor granted marketing consent (lib/quote/meta-capi.ts).
  *
  * Errors returned to the client are generic; provider details only go to
- * server logs (redacted, see lib/quote/log.ts).
+ * server logs (redacted, see lib/quote/log.ts). Every error-level log is also
+ * reported to Sentry without PII (lib/quote/report.ts).
  */
 import { after, type NextRequest } from "next/server";
 import {
@@ -211,6 +212,11 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   const captured = anyRealChannel ? emailOk || crmOk : !config.strict;
   if (!captured) {
+    logQuote("error", "delivery failed: lead NOT captured (502)", {
+      key: quote.idempotencyKey,
+      email: emailConfig ? "failed" : "not configured",
+      crm: crmUrl ? "failed" : "not configured",
+    });
     await releaseSubmission(quote.idempotencyKey);
     return jsonError(
       502,

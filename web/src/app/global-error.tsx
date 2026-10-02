@@ -1,6 +1,7 @@
 "use client"; // Error boundaries must be Client Components
 
 import { useEffect } from "react";
+import { captureClientException } from "@/lib/monitoring/client";
 import StatusScreen, {
   primaryButtonClass,
   secondaryButtonClass,
@@ -18,7 +19,8 @@ export default function GlobalError({
   retry: () => void;
 }) {
   useEffect(() => {
-    // TODO: send to an error reporting service once one is configured.
+    // No-op when Sentry is not configured (no NEXT_PUBLIC_SENTRY_DSN).
+    captureClientException(error);
     console.error(error);
   }, [error]);
 
