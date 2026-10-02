@@ -42,7 +42,7 @@ export default function Testimonials() {
           {testimonials.map((testimonial, i) => (
             <Reveal key={testimonial.author} delay={i * 90}>
               <div className="flex h-full flex-col rounded-2xl bg-white/70 p-6">
-                <div className="mb-4 flex gap-1 text-primary">
+                <div aria-hidden="true" className="mb-4 flex gap-1 text-primary">
                   {Array.from({ length: 5 }).map((_, star) => (
                     <StarIcon key={star} />
                   ))}

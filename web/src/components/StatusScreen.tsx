@@ -44,7 +44,7 @@ export default function StatusScreen({
 
       <div className="relative mx-auto flex max-w-2xl flex-col items-center text-center">
         <p className="font-heading text-7xl leading-none font-bold tracking-tight sm:text-8xl md:text-9xl">
-          <span className="text-primary">{code.slice(0, 1)}</span>
+          <span className="text-primary-on-dark-large">{code.slice(0, 1)}</span>
           {code.slice(1)}
         </p>
         <h1 className="mt-6 text-balance font-heading text-3xl font-bold tracking-tight uppercase sm:text-4xl">

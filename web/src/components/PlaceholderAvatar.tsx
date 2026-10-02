@@ -24,7 +24,7 @@ export default function PlaceholderAvatar({
           className="object-cover"
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-white/40">
+        <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-white/60">
           [PLACEHOLDER: foto]
         </div>
       )}
