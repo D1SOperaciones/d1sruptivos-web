@@ -121,6 +121,32 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
     mountedAtRef.current = performance.now();
   }, []);
 
+  // a11y: after a failed validation, move focus to the first invalid field
+  // (its error is announced through aria-describedby). Bumped on each attempt.
+  const formRef = useRef<HTMLFormElement>(null);
+  const [focusErrorSignal, setFocusErrorSignal] = useState(0);
+  useEffect(() => {
+    if (focusErrorSignal === 0) return;
+    formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+  }, [focusErrorSignal]);
+
+  // a11y: the success panel replaces the form, so focus moves to its heading
+  // instead of being dropped on <body>.
+  const successHeadingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (status === "success") successHeadingRef.current?.focus();
+  }, [status]);
+
+  /** id / aria-invalid / aria-describedby for a field and its error message. */
+  function a11yProps(field: keyof FormState) {
+    const invalid = !!errors[field];
+    return {
+      id: `quote-${field}`,
+      "aria-invalid": invalid,
+      "aria-describedby": invalid ? `quote-${field}-error` : undefined,
+    };
+  }
+
   const handleToken = useCallback((token: string | null) => {
     setTurnstileToken(token);
     if (token) setTurnstileFailed(false);
@@ -150,6 +176,7 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
     const parsed = quoteFieldsSchema.safeParse(input);
     if (!parsed.success) {
       setErrors(toFieldErrors(parsed.error));
+      setFocusErrorSignal((n) => n + 1);
       return;
     }
     setErrors({});
@@ -206,7 +233,10 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
 
       const body = await readErrorBody(res);
       const hasFieldErrors = !!body.fieldErrors && Object.keys(body.fieldErrors).length > 0;
-      if (hasFieldErrors) setErrors(body.fieldErrors ?? {});
+      if (hasFieldErrors) {
+        setErrors(body.fieldErrors ?? {});
+        setFocusErrorSignal((n) => n + 1);
+      }
       setSubmitError(messageForStatus(res.status, body, hasFieldErrors));
       setStatus("error");
       // Turnstile tokens are single-use: get a fresh one for the retry.
@@ -228,7 +258,11 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
         role="status"
         className="rounded-2xl border border-primary/40 bg-primary/10 p-8 text-center"
       >
-        <h2 className="font-heading text-2xl font-bold uppercase">
+        <h2
+          ref={successHeadingRef}
+          tabIndex={-1}
+          className="font-heading text-2xl font-bold uppercase outline-none"
+        >
           ¡Cotización enviada!
         </h2>
         <p className="mt-3 text-white/70">
@@ -236,7 +270,7 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
           contactaremos pronto para platicar sobre tu proyecto.
         </p>
         {simulated && (
-          <p className="mt-4 text-xs text-white/40">
+          <p className="mt-4 text-xs text-white/60">
             Modo de prueba: el servidor no tiene llaves configuradas y no se envió ningún correo.
           </p>
         )}
@@ -248,17 +282,24 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
 
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       noValidate
       aria-busy={submitting}
       data-verification={turnstileToken ? "ready" : "pending"}
       className="space-y-6"
     >
+      <p className="text-sm text-white/60">
+        Todos los campos son obligatorios, salvo los marcados como opcionales.
+      </p>
+
       <div className="grid gap-6 sm:grid-cols-2">
-        <Field label="Nombre completo" error={errors.name}>
+        <Field label="Nombre completo" htmlFor="quote-name" error={errors.name} errorId="quote-name-error">
           <input
+            {...a11yProps("name")}
             type="text"
             name="name"
+            required
             autoComplete="name"
             value={form.name}
             onChange={(e) => updateField("name", e.target.value)}
@@ -267,10 +308,12 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
           />
         </Field>
 
-        <Field label="Empresa / marca" error={errors.company}>
+        <Field label="Empresa / marca" htmlFor="quote-company" error={errors.company} errorId="quote-company-error">
           <input
+            {...a11yProps("company")}
             type="text"
             name="company"
+            required
             autoComplete="organization"
             value={form.company}
             onChange={(e) => updateField("company", e.target.value)}
@@ -279,10 +322,12 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
           />
         </Field>
 
-        <Field label="Email" error={errors.email}>
+        <Field label="Email" htmlFor="quote-email" error={errors.email} errorId="quote-email-error">
           <input
+            {...a11yProps("email")}
             type="email"
             name="email"
+            required
             autoComplete="email"
             value={form.email}
             onChange={(e) => updateField("email", e.target.value)}
@@ -291,10 +336,12 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
           />
         </Field>
 
-        <Field label="Teléfono / WhatsApp" error={errors.phone}>
+        <Field label="Teléfono / WhatsApp" htmlFor="quote-phone" error={errors.phone} errorId="quote-phone-error">
           <input
+            {...a11yProps("phone")}
             type="tel"
             name="phone"
+            required
             autoComplete="tel"
             value={form.phone}
             onChange={(e) => updateField("phone", e.target.value)}
@@ -304,7 +351,7 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
         </Field>
       </div>
 
-      <fieldset>
+      <fieldset aria-describedby={errors.services ? "quote-services-error" : undefined}>
         <legend className="mb-3 text-sm font-medium text-white/80">
           ¿Qué servicios te interesan?
         </legend>
@@ -312,23 +359,40 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
           {serviceOptions.map((service) => (
             <label
               key={service}
-              className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm transition-colors hover:border-primary/60"
+              className={`flex cursor-pointer items-center gap-3 rounded-xl border bg-white/[0.03] px-4 py-3 text-sm transition-colors hover:border-primary/60 ${
+                errors.services ? "border-red-400/60" : "border-white/35"
+              }`}
             >
               <input
                 type="checkbox"
+                name="services"
+                value={service}
                 checked={form.services.includes(service)}
                 onChange={() => toggleService(service)}
+                aria-invalid={!!errors.services}
+                aria-describedby={errors.services ? "quote-services-error" : undefined}
                 className="h-4 w-4 accent-[#0000ff]"
               />
               {service}
             </label>
           ))}
         </div>
-        {errors.services && <p className="mt-2 text-xs text-red-400">{errors.services}</p>}
+        {errors.services && (
+          <p id="quote-services-error" className="mt-2 text-xs text-red-400">
+            {errors.services}
+          </p>
+        )}
       </fieldset>
 
-      <Field label="Presupuesto estimado (opcional)" error={errors.budget}>
+      <Field
+        label="Presupuesto estimado (opcional)"
+        htmlFor="quote-budget"
+        error={errors.budget}
+        errorId="quote-budget-error"
+      >
         <select
+          {...a11yProps("budget")}
+          name="budget"
           value={form.budget}
           onChange={(e) => updateField("budget", e.target.value)}
           className={inputClass(!!errors.budget)}
@@ -342,8 +406,16 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
         </select>
       </Field>
 
-      <Field label="Cuéntanos sobre tu proyecto" error={errors.message}>
+      <Field
+        label="Cuéntanos sobre tu proyecto"
+        htmlFor="quote-message"
+        error={errors.message}
+        errorId="quote-message-error"
+      >
         <textarea
+          {...a11yProps("message")}
+          name="message"
+          required
           rows={5}
           value={form.message}
           onChange={(e) => updateField("message", e.target.value)}
@@ -389,6 +461,11 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
         </div>
       )}
 
+      {/* Always mounted so the change is announced (polite). */}
+      <p role="status" aria-live="polite" className="sr-only">
+        {submitting ? "Enviando tu solicitud…" : ""}
+      </p>
+
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
         <button
           type="submit"
@@ -414,26 +491,43 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
   );
 }
 
+/**
+ * Label + control + error. The label is explicit (htmlFor) and the error sits
+ * outside it, so the accessible name stays short and the error is exposed as
+ * the description (aria-describedby on the control).
+ */
 function Field({
   label,
+  htmlFor,
   error,
+  errorId,
   children,
 }: {
   label: string;
+  htmlFor: string;
   error?: string;
+  errorId: string;
   children: React.ReactNode;
 }) {
   return (
-    <label className="block">
-      <span className="mb-2 block text-sm font-medium text-white/80">{label}</span>
+    <div>
+      <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-white/80">
+        {label}
+      </label>
       {children}
-      {error && <span className="mt-1.5 block text-xs text-red-400">{error}</span>}
-    </label>
+      {error && (
+        <p id={errorId} className="mt-1.5 text-xs text-red-400">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
+// Border white/35 = 3.2:1 against the page (WCAG 1.4.11); focus ring comes
+// from the global :focus-visible style.
 function inputClass(hasError: boolean) {
-  return `w-full rounded-xl border bg-white/[0.03] px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none transition-colors focus:border-primary ${
-    hasError ? "border-red-400/60" : "border-white/10"
+  return `w-full rounded-xl border bg-white/[0.03] px-4 py-3 text-sm text-white placeholder:text-white/50 transition-colors focus:border-primary-on-dark ${
+    hasError ? "border-red-400" : "border-white/35"
   }`;
 }
