@@ -89,8 +89,12 @@ export default function WhatsAppLink({ defaultHref, caseHrefs, children }: Whats
       data-covering={covering ? "true" : undefined}
       onClick={handleClick}
       style={{
-        bottom: "calc(var(--consent-banner-height, 0px) + 1rem + env(safe-area-inset-bottom))",
+        bottom: "calc(1rem + env(safe-area-inset-bottom))",
         right: "calc(1rem + env(safe-area-inset-right))",
+        // Lifted above the consent banner with `translate` (a transform), not
+        // `bottom`: the banner height is only known after hydration, and
+        // moving a box with `bottom` counts as a layout shift (CLS).
+        translate: "0 calc(-1 * var(--consent-banner-height, 0px))",
       }}
       className={`fixed z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)] ring-1 ring-white/25 transition-[opacity,visibility,transform] duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transition-none motion-reduce:hover:scale-100 ${
         covering ? "invisible opacity-0" : "visible opacity-100"
