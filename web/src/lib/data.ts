@@ -269,8 +269,8 @@ export const caseStudies: CaseStudy[] = [
     brandColor: "#001A31",
     logoIsIsotipoOnly: true,
     extraImages: [
-      "/clients/mts-luxury-travels/mockup-tarjetas.png",
-      "/clients/mts-luxury-travels/mockup-shirt.png",
+      "/clients/mts-luxury-travels/mockup-tarjetas.webp",
+      "/clients/mts-luxury-travels/mockup-shirt.webp",
     ],
     headline: "Una marca a la altura de MTS Luxury Travels",
     challenge:
