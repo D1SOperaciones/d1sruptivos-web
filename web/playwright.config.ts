@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_SENTRY_DSN } from "./e2e/sentry-env";
 
 // Override with E2E_PORT when several checkouts run E2E at the same time.
 const PORT = Number(process.env.E2E_PORT ?? 3200);
@@ -64,6 +65,10 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-E2ETEST000",
       NEXT_PUBLIC_META_PIXEL_ID: "100000000000001",
+      // Fake Sentry DSN (browser only; see e2e/sentry-env.ts). The fixtures
+      // stub the /monitoring tunnel and the server SDK stays off.
+      NEXT_PUBLIC_SENTRY_DSN: E2E_SENTRY_DSN,
+      SENTRY_DISABLE_SERVER: "1",
     },
   },
 });

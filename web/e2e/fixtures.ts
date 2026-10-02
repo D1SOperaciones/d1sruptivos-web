@@ -4,6 +4,7 @@ import {
   serializeConsentValue,
   type ConsentChoice,
 } from "../src/lib/consent/consent";
+import { isSentryTunnelUrl } from "./sentry-env";
 
 /**
  * Shared Playwright fixtures.
@@ -25,6 +26,12 @@ const PRESETS: Record<Exclude<ConsentPreset, null>, ConsentChoice> = {
 export const test = base.extend<{ consent: ConsentPreset }>({
   consent: ["necessary", { option: true }],
   context: async ({ context, consent, baseURL }, provide) => {
+    // The E2E build has a fake Sentry DSN: answer the same-origin tunnel
+    // locally so no envelope is ever proxied to sentry.io. Specs that inspect
+    // envelopes add their own `page.route` (it takes precedence).
+    await context.route(isSentryTunnelUrl, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
+    );
     if (consent && baseURL) {
       await context.addCookies([
         {
