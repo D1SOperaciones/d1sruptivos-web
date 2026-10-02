@@ -6,7 +6,9 @@ import Reveal from "@/components/Reveal";
 import Tag from "@/components/Tag";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
 import StatBadge from "@/components/StatBadge";
+import ServiceChip from "@/components/ServiceChip";
 import CaseStudyTimeline from "@/components/CaseStudyTimeline";
+import ImpulsamosMarquee from "@/components/ImpulsamosMarquee";
 import { caseStudies, tagLabels } from "@/lib/data";
 
 interface PageProps {
@@ -50,6 +52,25 @@ export default async function CaseStudyPage({ params }: PageProps) {
               "radial-gradient(45% 40% at 15% 0%, rgba(0,0,255,0.3) 0%, rgba(0,0,255,0) 70%)",
           }}
         />
+
+        {project.isotipo && (
+          <>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(50% 45% at 100% 100%, rgba(0,0,255,0.35) 0%, rgba(0,0,255,0) 70%)",
+              }}
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 right-0 h-[320px] w-[320px] -translate-y-1/2 translate-x-[42%] opacity-20 grayscale sm:h-[420px] sm:w-[420px] lg:h-[520px] lg:w-[520px]"
+            >
+              <Image src={project.isotipo} alt="" fill unoptimized className="object-contain" />
+            </div>
+          </>
+        )}
 
         <div className="relative mx-auto max-w-5xl">
           <Reveal>
@@ -105,36 +126,38 @@ export default async function CaseStudyPage({ params }: PageProps) {
         </div>
       </section>
 
-      <section className="bg-bg-dark px-6 pb-20">
-        <Reveal>
-          <div
-            className="relative mx-auto flex aspect-video max-w-5xl items-center justify-center overflow-hidden rounded-3xl"
-            style={{ backgroundColor: project.brandColor }}
-          >
-            {project.logo ? (
-              <Image
-                src={project.logo}
-                alt={`Logo de ${project.client}`}
-                width={280}
-                height={280}
-                unoptimized={project.logo.endsWith(".svg")}
-                className={`h-auto max-h-28 w-auto max-w-[50%] object-contain sm:max-h-36 ${
-                  project.brandLogoTreatment === "white"
-                    ? "brightness-0 invert"
-                    : project.brandLogoTreatment === "black"
-                      ? "brightness-0"
-                      : ""
-                }`}
-                priority
-              />
-            ) : (
-              <span className="font-heading text-2xl font-bold uppercase text-white/50">
-                {project.client}
-              </span>
-            )}
-          </div>
-        </Reveal>
-      </section>
+      {!project.isotipo && (
+        <section className="bg-bg-dark px-6 pb-20">
+          <Reveal>
+            <div
+              className="relative mx-auto flex aspect-video max-w-5xl items-center justify-center overflow-hidden rounded-3xl"
+              style={{ backgroundColor: project.brandColor }}
+            >
+              {project.logo ? (
+                <Image
+                  src={project.logo}
+                  alt={`Logo de ${project.client}`}
+                  width={280}
+                  height={280}
+                  unoptimized={project.logo.endsWith(".svg")}
+                  className={`h-auto max-h-28 w-auto max-w-[50%] object-contain sm:max-h-36 ${
+                    project.brandLogoTreatment === "white"
+                      ? "brightness-0 invert"
+                      : project.brandLogoTreatment === "black"
+                        ? "brightness-0"
+                        : ""
+                  }`}
+                  priority
+                />
+              ) : (
+                <span className="font-heading text-2xl font-bold uppercase text-white/50">
+                  {project.client}
+                </span>
+              )}
+            </div>
+          </Reveal>
+        </section>
+      )}
 
       <section className="relative overflow-hidden bg-bg-light px-6 py-24 text-[#1a1a1a]">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid-invert" />
@@ -149,43 +172,54 @@ export default async function CaseStudyPage({ params }: PageProps) {
 
         {project.stats && (
           <Reveal>
-            <div className="relative mx-auto mb-16 grid max-w-3xl gap-4 sm:grid-cols-3">
+            <div className="relative mx-auto mb-16 grid max-w-6xl gap-y-8 sm:grid-cols-3 sm:divide-x sm:divide-[#1a1a1a]/10">
               {project.stats.map((stat) => (
-                <StatBadge key={stat.label} value={stat.value} label={stat.label} />
+                <StatBadge
+                  key={stat.label}
+                  value={stat.value}
+                  label={stat.label}
+                  className="sm:px-8"
+                />
               ))}
             </div>
           </Reveal>
         )}
 
         {project.timeline ? (
-          <>
+          <div className="relative mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1.3fr_0.9fr] lg:items-start">
             <CaseStudyTimeline stages={project.timeline} />
 
-            <div className="relative mx-auto mt-16 grid max-w-3xl gap-6 sm:grid-cols-2">
-              <Reveal>
-                {project.image ? (
+            <div className="space-y-10 lg:sticky lg:top-28">
+              {project.image && (
+                <Reveal delay={80}>
                   <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
                     <Image
                       src={project.image}
                       alt={`Foto de ${project.client}`}
                       fill
-                      sizes="(max-width: 1024px) 100vw, 500px"
+                      sizes="(max-width: 1024px) 100vw, 420px"
                       className="object-cover"
                     />
                   </div>
+                </Reveal>
+              )}
+              <Reveal delay={160}>
+                {extraImages[0] ? (
+                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
+                    <Image
+                      src={extraImages[0]}
+                      alt={`Foto de ${project.client}`}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 420px"
+                      className="object-contain"
+                    />
+                  </div>
                 ) : (
-                  <PlaceholderPhoto label={`foto real de ${project.client} — 1`} />
+                  <PlaceholderPhoto label={`foto real de ${project.client} — 2`} />
                 )}
               </Reveal>
-              <Reveal delay={80}>
-                <PhotoOrPlaceholder
-                  src={extraImages[0]}
-                  alt={`Foto de ${project.client}`}
-                  label={`foto real de ${project.client} — 2`}
-                />
-              </Reveal>
             </div>
-          </>
+          </div>
         ) : (
           <div className="relative mx-auto grid max-w-5xl gap-12 lg:grid-cols-[1.1fr_0.9fr]">
             <div className="space-y-10">
@@ -236,20 +270,15 @@ export default async function CaseStudyPage({ params }: PageProps) {
               Servicios en este proyecto
             </h2>
           </Reveal>
-          <Reveal delay={80}>
-            <div className="mt-6 flex flex-wrap gap-3">
-              {(project.detailServices ??
-                project.tags.map((tag) => tagLabels[tag])
-              ).map((label) => (
-                <span
-                  key={label}
-                  className="rounded-full border border-white/15 bg-[#242424] px-4 py-2 text-sm text-white/80"
-                >
-                  {label}
-                </span>
-              ))}
-            </div>
-          </Reveal>
+          <div className="mt-8 flex flex-wrap gap-3">
+            {(project.detailServices ?? project.tags.map((tag) => tagLabels[tag])).map(
+              (label, i) => (
+                <Reveal key={label} delay={(i % 4) * 80}>
+                  <ServiceChip label={label} />
+                </Reveal>
+              )
+            )}
+          </div>
 
           <Reveal delay={160} className="mt-14">
             <p className="mb-6 text-sm font-semibold tracking-widest text-white/50 uppercase">
@@ -328,6 +357,8 @@ export default async function CaseStudyPage({ params }: PageProps) {
           </Link>
         </div>
       </nav>
+
+      <ImpulsamosMarquee />
     </>
   );
 }
