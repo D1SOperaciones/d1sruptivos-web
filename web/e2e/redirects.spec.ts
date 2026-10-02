@@ -1,0 +1,122 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+import { LEGACY_REDIRECTS } from "../src/lib/legacy-redirects";
+
+/**
+ * 301 redirects from the previous sites (docs/redirecciones-301.md).
+ * HTTP-only checks (`maxRedirects: 0`): run once, in the desktop project.
+ */
+test.beforeEach(() => {
+  test.skip(test.info().project.name !== "desktop", "HTTP checks run once (desktop project)");
+});
+
+/** Explicit expectations, independent from the table under test. */
+const EXPECTED: Record<string, string> = {
+  "/home": "/",
+  "/nosotros": "/#nosotros",
+  "/servicios": "/#servicios",
+  "/casos-de-éxito": "/#portafolio",
+  "/casos-de-exito": "/#portafolio",
+  "/contacto": "/cotizar",
+  "/termsprivacy": "/aviso-de-privacidad",
+  "/contact": "/cotizar",
+  "/team": "/equipo",
+  "/members": "/",
+  "/photo-albums": "/",
+  "/limones": "/",
+};
+
+/** Routes of the new site that must never be redirected. */
+const LIVE_ROUTES = [
+  "/",
+  "/cotizar",
+  "/equipo",
+  "/aviso-de-privacidad",
+  "/terminos",
+  "/portafolio/sunflower-garden",
+  "/sitemap.xml",
+  "/robots.txt",
+];
+
+function locationPath(location: string | undefined, baseURL: string): string {
+  expect(location, "Location header").toBeTruthy();
+  const url = new URL(location ?? "", baseURL);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+test("the redirect table matches the documented expectations", () => {
+  const table = Object.fromEntries(LEGACY_REDIRECTS.map((r) => [r.source, r.destination]));
+  expect(table).toEqual(EXPECTED);
+});
+
+test.describe("legacy URLs answer 301 with the right Location", () => {
+  for (const [source, destination] of Object.entries(EXPECTED)) {
+    test(`${source} -> ${destination}`, async ({ request, baseURL }) => {
+      const res = await request.get(encodeURI(source), { maxRedirects: 0 });
+      expect(res.status()).toBe(301);
+      expect(locationPath(res.headers()["location"], baseURL!)).toBe(destination);
+    });
+  }
+});
+
+test.describe("matching variants", () => {
+  test("case-insensitive: /Contacto and /TEAM", async ({ request, baseURL }) => {
+    for (const [source, destination] of [
+      ["/Contacto", "/cotizar"],
+      ["/TEAM", "/equipo"],
+      ["/Home", "/"],
+    ]) {
+      const res = await request.get(source, { maxRedirects: 0 });
+      expect(res.status(), source).toBe(301);
+      expect(locationPath(res.headers()["location"], baseURL!)).toBe(destination);
+    }
+  });
+
+  test("lowercase percent-encoding of é also matches", async ({ request, baseURL }) => {
+    const res = await request.get("/casos-de-%c3%a9xito", { maxRedirects: 0 });
+    expect(res.status()).toBe(301);
+    expect(locationPath(res.headers()["location"], baseURL!)).toBe("/#portafolio");
+  });
+
+  test("query strings (UTM) are preserved", async ({ request, baseURL }) => {
+    const res = await request.get("/contacto?utm_source=old-site&utm_medium=link", {
+      maxRedirects: 0,
+    });
+    expect(res.status()).toBe(301);
+    expect(locationPath(res.headers()["location"], baseURL!)).toBe(
+      "/cotizar?utm_source=old-site&utm_medium=link",
+    );
+  });
+
+  test("trailing slash: Next strips it (308), then the 301 applies", async ({ request, baseURL }) => {
+    const first = await request.get("/contacto/", { maxRedirects: 0 });
+    expect(first.status()).toBe(308);
+    const next = locationPath(first.headers()["location"], baseURL!);
+    expect(next).toBe("/contacto");
+    const second = await request.get(next, { maxRedirects: 0 });
+    expect(second.status()).toBe(301);
+    expect(locationPath(second.headers()["location"], baseURL!)).toBe("/cotizar");
+  });
+
+  test("following the chain ends on a 200 page", async ({ request }) => {
+    for (const source of ["/contacto/", "/team", "/termsprivacy", "/nosotros"]) {
+      const res = await request.get(source);
+      expect(res.status(), source).toBe(200);
+    }
+  });
+});
+
+test("no redirect source shadows a page of the new site", () => {
+  for (const { source } of LEGACY_REDIRECTS) {
+    const dir = path.join(__dirname, "..", "src", "app", ...source.split("/").filter(Boolean));
+    expect(existsSync(dir), `src/app${source} exists`).toBe(false);
+  }
+});
+
+test("routes of the new site are not redirected", async ({ request }) => {
+  for (const path of LIVE_ROUTES) {
+    const res = await request.get(path, { maxRedirects: 0 });
+    expect(res.status(), path).toBe(200);
+  }
+});

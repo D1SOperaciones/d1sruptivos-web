@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { legacyRedirectRules } from "./src/lib/legacy-redirects";
 import { securityHeaders } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
@@ -8,6 +9,10 @@ const nextConfig: NextConfig = {
   // Security headers on every route. Policy lives in src/lib/security-headers.ts.
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders() }];
+  },
+  // 301 from the previous sites' URLs (docs/redirecciones-301.md).
+  async redirects() {
+    return legacyRedirectRules();
   },
 };
 
