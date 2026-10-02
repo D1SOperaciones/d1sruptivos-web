@@ -61,6 +61,8 @@ export interface CaseStudy {
   description: string;
   tags: ClientTag[];
   image?: string;
+  /** Alt text for `image` on the case-study page (describes the photo). */
+  imageAlt?: string;
   logo?: string;
   logoForceWhite?: boolean;
   /** Brand color used as the solid background of the case-study hero panel. */
@@ -71,6 +73,8 @@ export interface CaseStudy {
   logoIsIsotipoOnly?: boolean;
   /** Extra real photos (mockups, product shots, etc.) shown on the case-study detail page instead of placeholders. */
   extraImages?: string[];
+  /** Alt text for each entry of `extraImages`, same order. */
+  extraImageAlts?: string[];
   /** City/zone shown as a small badge under the headline. */
   location?: string;
   /** Year the client started working with the agency. */
@@ -170,6 +174,8 @@ export const caseStudies: CaseStudy[] = [
       "Rediseño de identidad, sitio web, campañas publicitarias y manejo de redes sociales.",
     tags: ["UX/UI", "Meta", "Ai"],
     image: "/clients/sunflower-garden/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Ramo de rosas rojas y rosadas de Sunflower Garden con un oso de peluche y una tarjeta de San Valentín",
     logo: "/clients/sunflower-garden/logo-full.svg",
     brandColor: "#FFFFEE",
     location: "Guadalajara, Jalisco — ZMG",
@@ -247,6 +253,8 @@ export const caseStudies: CaseStudy[] = [
       "Sitio web, catálogos de producto, campañas publicitarias y gestión de redes.",
     tags: ["UX/UI", "Meta", "Ai"],
     image: "/clients/romero-flower/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Mujer sonriente sosteniendo un ramo de lilis y flores amarillas de Romero Flower Shop",
     logo: "/clients/romero-flower/logo-full.png",
     brandColor: "#64262C",
     headline: "Del mostrador a la pantalla: Romero Flower Shop",
@@ -265,12 +273,18 @@ export const caseStudies: CaseStudy[] = [
       "Rebranding completo: logotipo, paleta de colores y tipografía con estilo elegante y profesional.",
     tags: ["Ps", "Figma"],
     image: "/clients/mts-luxury-travels/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Pueblo costero iluminado sobre un acantilado junto al mar al atardecer",
     logo: "/clients/mts-luxury-travels/logo.png",
     brandColor: "#001A31",
     logoIsIsotipoOnly: true,
     extraImages: [
       "/clients/mts-luxury-travels/mockup-tarjetas.png",
       "/clients/mts-luxury-travels/mockup-shirt.png",
+    ],
+    extraImageAlts: [
+      "Tarjetas de presentación de MTS Luxury Travels con la nueva identidad en azul marino y dorado",
+      "Playera polo azul marino con el monograma de MTS Luxury Travels en dorado",
     ],
     headline: "Una marca a la altura de MTS Luxury Travels",
     challenge:
@@ -288,6 +302,8 @@ export const caseStudies: CaseStudy[] = [
       "Diseño y desarrollo de sitio web enfocado en transmitir confianza y modernidad.",
     tags: ["UX/UI", "Ps"],
     image: "/clients/miloveup/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Producto rosa de MiLoveUp en una sesión fotográfica de catálogo",
     logo: "/clients/miloveup/logo-full.svg",
     brandColor: "#FFFFFF",
     headline: "Confianza y diseño para MiLoveUp",
@@ -306,6 +322,8 @@ export const caseStudies: CaseStudy[] = [
       "Branding desde cero, manejo de redes sociales y landing page para atraer pacientes y médicos.",
     tags: ["Ps", "Figma"],
     image: "/clients/cliniqup/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Profesional de la salud con uniforme quirúrgico negro y estetoscopio al cuello",
     logo: "/clients/cliniqup/logo.svg",
     brandColor: "#103C34",
     headline: "Construyendo CliniqUp desde cero",
@@ -324,6 +342,8 @@ export const caseStudies: CaseStudy[] = [
       "Estrategia de contenido y materiales digitales para posicionamiento internacional.",
     tags: ["Ps", "Ai"],
     image: "/clients/comexi/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Almacén con cajas de madera apiladas y un operador en un montacargas",
     logo: "/clients/comexi/logo-color.svg",
     brandColor: "#303030",
     headline: "Contenido con alcance global para COMEXI",
@@ -342,6 +362,8 @@ export const caseStudies: CaseStudy[] = [
       "Desarrollo de página web, contenido para redes sociales y producción fotográfica de producto.",
     tags: ["UX/UI", "Ps"],
     image: "/clients/capital-ferretera/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Exhibidor de la tienda con pinzas, desarmadores, flexómetros y chalecos de seguridad",
     logo: "/clients/capital-ferretera/logo-full.svg",
     logoForceWhite: true,
     brandColor: "#2D3245",

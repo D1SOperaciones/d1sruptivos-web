@@ -143,7 +143,7 @@ function BannerPanel({
         cambiar tu elección cuando quieras.{" "}
         <Link
           href="/aviso-de-privacidad#cookies"
-          className="font-semibold text-white underline underline-offset-2 hover:text-primary"
+          className="font-semibold text-white underline underline-offset-2 hover:text-primary-on-dark"
         >
           Aviso de privacidad
         </Link>

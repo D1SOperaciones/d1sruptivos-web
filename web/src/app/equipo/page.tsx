@@ -49,7 +49,7 @@ export default function EquipoPage() {
                   <h2 className="font-heading text-lg font-bold uppercase">
                     {member.name}
                   </h2>
-                  <p className="mt-1 text-sm font-semibold text-primary">
+                  <p className="mt-1 text-sm font-semibold text-primary-on-dark">
                     {member.role}
                   </p>
                   <p className="mt-3 text-sm text-white/70">{member.bio}</p>
@@ -59,7 +59,7 @@ export default function EquipoPage() {
                     </p>
                   )}
                   {member.social && (
-                    <p className="mt-3 text-xs text-white/40">{member.social}</p>
+                    <p className="mt-3 text-xs text-white/60">{member.social}</p>
                   )}
                 </div>
               </div>

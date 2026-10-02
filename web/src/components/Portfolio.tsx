@@ -60,7 +60,7 @@ export default function Portfolio() {
                   logoForceWhite={project.logoForceWhite}
                 />
 
-                <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary">
+                <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary-on-dark">
                   Ver caso completo
                   <span className="transition-transform group-hover:translate-x-1">
                     →

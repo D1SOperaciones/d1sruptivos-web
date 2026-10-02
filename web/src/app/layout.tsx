@@ -63,10 +63,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ConsentModeDefault />
       </head>
       <body className="flex min-h-full flex-col bg-bg-dark text-white">
-        {/* Early in the DOM so keyboard users reach it first; fixed, no CLS. */}
+        {/* First focusable element of every page (WCAG 2.4.1 Bypass Blocks). */}
+        <a
+          href="#contenido"
+          className="sr-only rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100]"
+        >
+          Saltar al contenido
+        </a>
+        {/* Early in the DOM so keyboard users reach it right after the skip link; fixed, no CLS. */}
         <ConsentBanner />
         <Nav />
-        <main className="flex-1">{children}</main>
+        {/* tabIndex -1: focus target of the skip link (no visible ring, see globals.css). */}
+        <main id="contenido" tabIndex={-1} className="flex-1 outline-none">
+          {children}
+        </main>
         <Footer />
         {/* Consent-gated: renders nothing until the visitor opts in. */}
         {GA_MEASUREMENT_ID && <GoogleAnalytics measurementId={GA_MEASUREMENT_ID} />}

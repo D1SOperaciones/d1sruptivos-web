@@ -21,7 +21,7 @@ export default function Services() {
           </h2>
           <p className="mx-auto mt-6 max-w-xl text-center text-lg text-white/60">
             Todo lo que tu marca necesita para pasar de invisible a{" "}
-            <span className="text-primary">D1SRUPTIVA</span>
+            <span className="text-primary-on-dark">D1SRUPTIVA</span>
           </p>
         </Reveal>
 
@@ -29,7 +29,7 @@ export default function Services() {
           {services.map((service, i) => (
             <Reveal key={service.title} delay={(i % 3) * 90}>
               <div className="group h-full rounded-2xl border border-white/10 bg-[#242424] p-6 transition-colors hover:border-primary/60 hover:bg-[#2a2a2a]">
-                <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-primary/20 font-heading text-sm font-bold text-primary">
+                <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-primary/20 font-heading text-sm font-bold text-primary-on-dark">
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <h3 className="font-heading text-lg font-bold uppercase">

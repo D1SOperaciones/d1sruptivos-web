@@ -57,12 +57,12 @@ export default function Hero() {
 
         <Reveal delay={140}>
           <h1 className="text-balance font-heading text-6xl leading-[0.95] font-bold tracking-tight uppercase sm:text-7xl md:text-8xl">
-            D<span className="text-primary">1</span>SRUPTIVOS
+            D<span className="text-primary-on-dark-large">1</span>SRUPTIVOS
           </h1>
         </Reveal>
 
         <Reveal delay={220}>
-          <p className="mt-5 text-2xl font-medium text-primary sm:text-3xl">
+          <p className="mt-5 text-2xl font-medium text-primary-on-dark-large sm:text-3xl">
             Te impulsamos al éxito
           </p>
         </Reveal>
@@ -98,7 +98,7 @@ export default function Hero() {
         </Reveal>
 
         <Reveal delay={460} className="w-full">
-          <p className="mt-16 text-xs font-semibold tracking-widest text-white/40 uppercase">
+          <p className="mt-16 text-xs font-semibold tracking-widest text-white/60 uppercase">
             Marcas que confían en nosotros
           </p>
           <ClientMarquee />

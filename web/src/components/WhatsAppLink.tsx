@@ -27,6 +27,11 @@ export default function WhatsAppLink({ defaultHref, caseHrefs, children }: Whats
   const pathname = usePathname();
   const ref = useRef<HTMLAnchorElement>(null);
   const [covering, setCovering] = useState(false);
+  // a11y: never hide the button while it has focus (no invisible focused
+  // element / focus dropped to <body>). While hidden it is visibility:hidden,
+  // so it is also out of the tab order: no orphan tab stop.
+  const [focused, setFocused] = useState(false);
+  const hidden = covering && !focused;
 
   const slug = CASE_PATH.exec(pathname)?.[1];
   const href = (slug && caseHrefs[slug]) || defaultHref;
@@ -86,14 +91,16 @@ export default function WhatsAppLink({ defaultHref, caseHrefs, children }: Whats
       rel="noopener noreferrer"
       aria-label="Escríbenos por WhatsApp"
       data-testid="whatsapp-button"
-      data-covering={covering ? "true" : undefined}
+      data-covering={hidden ? "true" : undefined}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       onClick={handleClick}
       style={{
         bottom: "calc(var(--consent-banner-height, 0px) + 1rem + env(safe-area-inset-bottom))",
         right: "calc(1rem + env(safe-area-inset-right))",
       }}
       className={`fixed z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)] ring-1 ring-white/25 transition-[opacity,visibility,transform] duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transition-none motion-reduce:hover:scale-100 ${
-        covering ? "invisible opacity-0" : "visible opacity-100"
+        hidden ? "invisible opacity-0" : "visible opacity-100"
       }`}
     >
       {children}

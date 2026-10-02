@@ -6,6 +6,17 @@
   --color-bg-light: #d9d9d9;
   --color-white: #ffffff;
   /*
+   * Accessible tints of the brand blue for TEXT on the dark surfaces
+   * (#1a1a1a, #202020, #242424, #2a2a2a). Pure #0000ff on #1a1a1a is ~2:1,
+   * so it stays for backgrounds, buttons, borders and icons only.
+   *  - primary-on-dark:       >= 4.65:1 on every dark surface (normal text, AA).
+   *  - primary-on-dark-large: >= 3.03:1 on every dark surface (large text only:
+   *    >= 24px, or >= 18.66px bold).
+   * On the light surface (#d9d9d9) plain `text-primary` is fine (6.1:1).
+   */
+  --color-primary-on-dark: #8585ff;
+  --color-primary-on-dark-large: #5c5cff;
+  /*
    * Height (px) the cookie banner occupies at the bottom of the viewport when
    * it overlaps the bottom-right corner; 0px otherwise. Set at runtime by
    * ConsentBanner. Floating buttons (e.g. WhatsApp) should use:
@@ -16,6 +27,8 @@
 
 @theme inline {
   --color-primary: var(--color-primary);
+  --color-primary-on-dark: var(--color-primary-on-dark);
+  --color-primary-on-dark-large: var(--color-primary-on-dark-large);
   --color-bg-dark: var(--color-bg-dark);
   --color-bg-light: var(--color-bg-light);
   --font-heading: var(--font-luam);
@@ -24,6 +37,27 @@
 
 html {
   scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/*
+ * Visible keyboard focus with brand tokens: white ring (>= 14:1 on the dark
+ * surfaces) wrapped in brand blue (6.1:1 on the light surface), so it is
+ * visible on both. In the base layer, so component utilities can override it.
+ * Programmatic targets (tabindex="-1", e.g. <main> after the skip link) are
+ * excluded on purpose.
+ */
+@layer base {
+  :where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--color-white);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--color-primary);
+  }
 }
 
 body {
@@ -137,11 +171,39 @@ body {
   }
 }
 
+/*
+ * Marquee (WCAG 2.2.2): pauses on hover, on keyboard focus inside it and via
+ * its pause button. With reduced motion it does not move at all: the logos
+ * wrap into a static block and the duplicated loop copy is hidden.
+ */
+.marquee:hover .animate-marquee,
+.marquee:focus-within .animate-marquee,
+.marquee:has([data-marquee-toggle][data-paused="true"]) .animate-marquee {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
   .animate-pulse-glow,
   .animate-float {
     animation: none;
+  }
+
+  .marquee {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .marquee .animate-marquee {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 1.5rem;
+  }
+
+  .marquee [data-marquee-clone],
+  .marquee [data-marquee-toggle] {
+    display: none;
   }
 }
 

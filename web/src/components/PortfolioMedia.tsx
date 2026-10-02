@@ -7,6 +7,9 @@ interface PortfolioMediaProps {
   logoForceWhite?: boolean;
 }
 
+// Rendered inside the portfolio card link, whose text (h3) already names the
+// client: photo and logo are decorative here (alt=""). The case-study page
+// carries the descriptive alts.
 export default function PortfolioMedia({
   client,
   image,
@@ -18,13 +21,13 @@ export default function PortfolioMedia({
       {image ? (
         <Image
           src={image}
-          alt={`Proyecto ${client}`}
+          alt=""
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           className="object-cover"
         />
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#2e2e2e] p-6 text-center text-xs text-white/40">
+        <div className="absolute inset-0 flex items-center justify-center bg-[#2e2e2e] p-6 text-center text-xs text-white/60">
           [PLACEHOLDER: foto real de {client}]
         </div>
       )}
@@ -37,7 +40,7 @@ export default function PortfolioMedia({
         {logo ? (
           <Image
             src={logo}
-            alt={`Logo de ${client}`}
+            alt=""
             width={140}
             height={140}
             unoptimized={logo.endsWith(".svg")}
