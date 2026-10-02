@@ -23,7 +23,9 @@ const uploadSourceMaps = Boolean(
 export default withSentryConfig(nextConfig, {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
-  authToken: process.env.SENTRY_AUTH_TOKEN,
+  // Outside CI the token is not passed at all: local builds never call Sentry.
+  authToken: uploadSourceMaps ? process.env.SENTRY_AUTH_TOKEN : undefined,
+  release: { create: uploadSourceMaps },
   // Same-origin tunnel (keep in sync with SENTRY_TUNNEL_ROUTE in
   // src/lib/monitoring/sentry.ts): avoids ad blockers and keeps the CSP
   // `connect-src 'self'`.
