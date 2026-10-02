@@ -14,6 +14,10 @@
 import { z } from "zod";
 import { budgetRanges, serviceOptions } from "@/lib/data";
 
+// No `new Function` JIT: the CSP has no 'unsafe-eval', and Zod's eval probe
+// would log a CSP violation in the browser (docs/seguridad-headers.md).
+z.config({ jitless: true });
+
 /** Max lengths (characters, after normalization). */
 export const QUOTE_LIMITS = {
   name: 100,
