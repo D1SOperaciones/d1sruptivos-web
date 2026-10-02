@@ -6,6 +6,7 @@
  * summary that is enough to recover a lead from the internal inbox.
  */
 import type { QuoteRequest } from "@/lib/quote-schema";
+import { reportQuoteError } from "./report";
 
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf("@");
@@ -33,10 +34,13 @@ export function redactQuote(quote: QuoteRequest) {
 
 type Level = "info" | "warn" | "error";
 
+/** Errors are also reported to Sentry (without the lead summary; see report.ts). */
 export function logQuote(level: Level, event: string, data?: Record<string, unknown>): void {
   const line = `[quote] ${event}`;
-  if (level === "error") console.error(line, data ?? "");
-  else if (level === "warn") console.warn(line, data ?? "");
+  if (level === "error") {
+    console.error(line, data ?? "");
+    reportQuoteError(event, data);
+  } else if (level === "warn") console.warn(line, data ?? "");
   else console.info(line, data ?? "");
 }
 
