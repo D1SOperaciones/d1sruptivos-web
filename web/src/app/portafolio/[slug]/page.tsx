@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Reveal from "@/components/Reveal";
+import Enter from "@/components/Enter";
 import Tag from "@/components/Tag";
 import PlaceholderPhoto from "@/components/PlaceholderPhoto";
 import StatBadge from "@/components/StatBadge";
@@ -14,6 +15,12 @@ import { buildPageMetadata, caseStudyDescription, caseStudyTitle } from "@/lib/s
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
+
+// `sizes` for each gallery layout (page padding px-6 = 48px in total).
+const SIZES_TIMELINE_GRID = "(max-width: 639px) calc(100vw - 48px), 372px"; // max-w-3xl, 2 cols
+const SIZES_STORY_ASIDE = "(max-width: 1023px) calc(100vw - 48px), 420px"; // max-w-5xl, 0.9fr col
+const SIZES_MORE_GRID =
+  "(max-width: 639px) calc(100vw - 48px), (max-width: 1071px) calc((100vw - 96px) / 3), 310px"; // 3 cols
 
 // All case studies are known at build time: unknown slugs return a 404
 // without rendering on demand.
@@ -62,16 +69,16 @@ export default async function CaseStudyPage({ params }: PageProps) {
         />
 
         <div className="relative mx-auto max-w-5xl">
-          <Reveal>
+          <Enter>
             <Link
               href="/#portafolio"
               className="inline-flex items-center gap-2 text-sm font-medium text-white/60 transition-colors hover:text-white"
             >
               ← Volver al portafolio
             </Link>
-          </Reveal>
+          </Enter>
 
-          <Reveal delay={80}>
+          <Enter delay={80}>
             <p className="mt-8 text-xs font-semibold tracking-widest text-primary uppercase">
               {project.industry}
             </p>
@@ -111,12 +118,12 @@ export default async function CaseStudyPage({ params }: PageProps) {
                 )}
               </div>
             )}
-          </Reveal>
+          </Enter>
         </div>
       </section>
 
       <section className="bg-bg-dark px-6 pb-20">
-        <Reveal>
+        <Enter>
           <div
             className="relative mx-auto flex aspect-video max-w-5xl items-center justify-center overflow-hidden rounded-3xl"
             style={{ backgroundColor: project.brandColor }}
@@ -135,7 +142,8 @@ export default async function CaseStudyPage({ params }: PageProps) {
                       ? "brightness-0"
                       : ""
                 }`}
-                priority
+                loading="eager"
+                fetchPriority="high"
               />
             ) : (
               <span className="font-heading text-2xl font-bold uppercase text-white/50">
@@ -143,7 +151,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
               </span>
             )}
           </div>
-        </Reveal>
+        </Enter>
       </section>
 
       <section className="relative overflow-hidden bg-bg-light px-6 py-24 text-[#1a1a1a]">
@@ -179,7 +187,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
                       src={project.image}
                       alt={`Foto de ${project.client}`}
                       fill
-                      sizes="(max-width: 1024px) 100vw, 500px"
+                      sizes={SIZES_TIMELINE_GRID}
                       className="object-cover"
                     />
                   </div>
@@ -192,6 +200,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
                   src={extraImages[0]}
                   alt={`Foto de ${project.client}`}
                   label={`foto real de ${project.client} — 2`}
+                  sizes={SIZES_TIMELINE_GRID}
                 />
               </Reveal>
             </div>
@@ -218,7 +227,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
                       src={project.image}
                       alt={`Foto de ${project.client}`}
                       fill
-                      sizes="(max-width: 1024px) 100vw, 500px"
+                      sizes={SIZES_STORY_ASIDE}
                       className="object-cover"
                     />
                   </div>
@@ -231,6 +240,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
                   src={extraImages[0]}
                   alt={`Foto de ${project.client}`}
                   label={`foto real de ${project.client} — 2`}
+                  sizes={SIZES_STORY_ASIDE}
                 />
               </Reveal>
             </div>
@@ -270,11 +280,13 @@ export default async function CaseStudyPage({ params }: PageProps) {
                 src={extraImages[1]}
                 alt={`Foto de ${project.client}`}
                 label={`${project.client} — 3`}
+                sizes={SIZES_MORE_GRID}
               />
               <PhotoOrPlaceholder
                 src={extraImages[2]}
                 alt={`Foto de ${project.client}`}
                 label={`${project.client} — 4`}
+                sizes={SIZES_MORE_GRID}
               />
               <PlaceholderPhoto label={`${project.client} — 5`} />
             </div>
@@ -347,10 +359,13 @@ function PhotoOrPlaceholder({
   src,
   alt,
   label,
+  sizes,
 }: {
   src?: string;
   alt: string;
   label: string;
+  /** Rendered width of the slot (see the SIZES_* constants). */
+  sizes: string;
 }) {
   if (!src) return <PlaceholderPhoto label={label} />;
 
@@ -360,7 +375,7 @@ function PhotoOrPlaceholder({
         src={src}
         alt={alt}
         fill
-        sizes="(max-width: 1024px) 100vw, 500px"
+        sizes={sizes}
         className="object-contain"
       />
     </div>

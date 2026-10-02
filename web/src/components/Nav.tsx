@@ -18,7 +18,7 @@ export default function Nav() {
     <header className="sticky top-0 z-50 border-b border-white/10 bg-bg-dark/90 backdrop-blur">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         <Link href="/" className="flex items-center gap-2" onClick={() => setOpen(false)}>
-          <Image src="/isotipo.png" alt="D1SRUPTIVOS" width={32} height={32} priority />
+          <Image src="/isotipo.png" alt="D1SRUPTIVOS" width={32} height={32} />
           <span className="font-heading text-lg font-bold tracking-wide uppercase">
             D1SRUPTIVOS
           </span>

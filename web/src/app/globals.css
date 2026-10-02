@@ -9,7 +9,8 @@
    * Height (px) the cookie banner occupies at the bottom of the viewport when
    * it overlaps the bottom-right corner; 0px otherwise. Set at runtime by
    * ConsentBanner. Floating buttons (e.g. WhatsApp) should use:
-   *   bottom: calc(1.5rem + var(--consent-banner-height, 0px));
+   *   translate: 0 calc(-1 * var(--consent-banner-height, 0px));
+   * (a transform, not `bottom`, so the late update causes no layout shift).
    */
   --consent-banner-height: 0px;
 }
@@ -145,6 +146,18 @@ body {
   }
 }
 
+/*
+ * ClientMarquee hover layer: the logo file is used as a mask only where
+ * hover exists (Tailwind's group-hover is also limited to hover devices), so
+ * touch devices skip those requests.
+ */
+@media (hover: hover) {
+  .logo-hover-mask {
+    -webkit-mask-image: var(--logo-mask);
+    mask-image: var(--logo-mask);
+  }
+}
+
 /* Scroll reveal */
 .reveal {
   opacity: 0;
@@ -162,5 +175,31 @@ body {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+}
+
+/*
+ * Above-the-fold entrance (components/Enter.tsx): CSS only, runs as soon as
+ * the HTML is painted. Starts at a non-zero opacity on purpose: elements at
+ * opacity 0 are not LCP candidates, so a full fade would delay the LCP.
+ */
+.enter {
+  animation: enter 0.7s ease both;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0.35;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter {
+    animation: none;
   }
 }

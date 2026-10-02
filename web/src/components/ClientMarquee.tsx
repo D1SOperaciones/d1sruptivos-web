@@ -26,12 +26,15 @@ export default function ClientMarquee() {
                 unoptimized={client.logo!.endsWith(".svg")}
                 className="object-contain object-left opacity-50 brightness-0 invert transition-opacity duration-200 group-hover:opacity-0"
               />
+              {/* Brand-blue hover layer. The mask file is only applied on
+                  devices that can hover (see .logo-hover-mask): phones never
+                  download the raw logo files just for an effect they can't
+                  trigger. */}
               <span
                 aria-hidden
-                className="absolute inset-0 bg-primary opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+                className="logo-hover-mask absolute inset-0 bg-primary opacity-0 transition-opacity duration-200 group-hover:opacity-100"
                 style={{
-                  WebkitMaskImage: `url(${client.logo})`,
-                  maskImage: `url(${client.logo})`,
+                  ["--logo-mask" as string]: `url(${client.logo})`,
                   WebkitMaskRepeat: "no-repeat",
                   maskRepeat: "no-repeat",
                   WebkitMaskPosition: "left center",
