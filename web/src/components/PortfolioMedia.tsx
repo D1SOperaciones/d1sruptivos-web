@@ -23,7 +23,9 @@ export default function PortfolioMedia({
           src={image}
           alt=""
           fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          // Card grid (Portfolio.tsx): 1/2/3 columns in max-w-6xl, minus the
+          // section padding (px-6) and the card padding (p-6).
+          sizes="(max-width: 639px) calc(100vw - 96px), (max-width: 1023px) calc(50vw - 84px), 320px"
           className="object-cover"
         />
       ) : (

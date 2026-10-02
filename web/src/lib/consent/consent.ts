@@ -35,6 +35,12 @@ export interface StoredConsent extends ConsentChoice {
   decidedAt: number;
 }
 
+/**
+ * Marks the cookie banner while it is server-rendered / hydrating (consent
+ * still unknown). The <head> script hides it for returning visitors.
+ */
+export const CONSENT_PREHYDRATION_ATTR = "data-consent-prehydration";
+
 export const DENIED_CONSENT: ConsentChoice = { analytics: false, marketing: false };
 export const ALL_GRANTED_CONSENT: ConsentChoice = { analytics: true, marketing: true };
 
@@ -93,6 +99,10 @@ export function toGoogleConsent(choice: ConsentChoice) {
  *  3. if a valid stored decision exists, immediately issues `consent update`
  *     so returning visitors are not counted as denied.
  * It never loads gtag.js / fbevents.js: the consent-gated loaders do that.
+ *  4. with a valid stored decision, also injects a one-line <style> that
+ *     hides the server-rendered cookie banner (marked with
+ *     CONSENT_PREHYDRATION_ATTR) so returning visitors never see it flash
+ *     before hydration.
  */
 export function consentModeDefaultScript(): string {
   const denied = JSON.stringify(toGoogleConsent(DENIED_CONSENT));
@@ -109,6 +119,11 @@ export function consentModeDefaultScript(): string {
     `if(!p||Number(p[1])!==${CONSENT_VERSION})return;`,
     "var ads=p[3]==='1'?'granted':'denied';",
     "gtag('consent','update',{ad_storage:ads,ad_user_data:ads,ad_personalization:ads,analytics_storage:p[2]==='1'?'granted':'denied'});",
+    // Returning visitor: hide the server-rendered banner until hydration
+    // decides (see ConsentBanner). Display only: consent is not affected.
+    "var s=document.createElement('style');",
+    `s.textContent='[${CONSENT_PREHYDRATION_ATTR}]{display:none!important}';`,
+    "document.head.appendChild(s);",
     "})();",
   ].join("");
 }

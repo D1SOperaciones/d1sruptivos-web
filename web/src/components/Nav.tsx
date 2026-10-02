@@ -63,7 +63,7 @@ export default function Nav() {
             onClick={() => setOpen(false)}
           >
             {/* Decorative: the wordmark next to it is the visible name. */}
-            <Image src="/isotipo.png" alt="" width={32} height={32} priority />
+            <Image src="/isotipo.png" alt="" width={32} height={32} />
             <span className="font-heading text-lg font-bold tracking-wide uppercase">
               D1SRUPTIVOS
             </span>

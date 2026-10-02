@@ -99,7 +99,13 @@ export default function TurnstileWidget({
 
   return (
     <>
-      <Script src={SCRIPT_SRC} strategy="afterInteractive" onReady={renderWidget} onError={onError} />
+      {/* lazyOnload: with afterInteractive the App Router also emits a
+          <link rel="preload"> in the HTML, so ~150 KB of Cloudflare
+          script/iframe competed with the page's own CSS, fonts and JS on
+          the critical path. The visitor needs several seconds to fill the
+          form; the token is ready long before submit (and the form already
+          handles the "pending" state). The container keeps its 65 px. */}
+      <Script src={SCRIPT_SRC} strategy="lazyOnload" onReady={renderWidget} onError={onError} />
       <div ref={containerRef} className="min-h-[65px]" />
     </>
   );

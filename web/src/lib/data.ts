@@ -279,8 +279,8 @@ export const caseStudies: CaseStudy[] = [
     brandColor: "#001A31",
     logoIsIsotipoOnly: true,
     extraImages: [
-      "/clients/mts-luxury-travels/mockup-tarjetas.png",
-      "/clients/mts-luxury-travels/mockup-shirt.png",
+      "/clients/mts-luxury-travels/mockup-tarjetas.webp",
+      "/clients/mts-luxury-travels/mockup-shirt.webp",
     ],
     extraImageAlts: [
       "Tarjetas de presentación de MTS Luxury Travels con la nueva identidad en azul marino y dorado",

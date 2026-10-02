@@ -10,7 +10,11 @@ import {
   useConsent,
   useConsentUi,
 } from "@/lib/consent/browser";
-import { ALL_GRANTED_CONSENT, DENIED_CONSENT } from "@/lib/consent/consent";
+import {
+  ALL_GRANTED_CONSENT,
+  CONSENT_PREHYDRATION_ATTR,
+  DENIED_CONSENT,
+} from "@/lib/consent/consent";
 
 /**
  * Horizontal room (px) kept free at the bottom-right for floating buttons
@@ -18,7 +22,10 @@ import { ALL_GRANTED_CONSENT, DENIED_CONSENT } from "@/lib/consent/consent";
  * occupied height in `--consent-banner-height` on <html> so those buttons
  * can sit above it:
  *
- *   bottom: calc(1.5rem + var(--consent-banner-height, 0px));
+ *   translate: 0 calc(-1 * var(--consent-banner-height, 0px));
+ *
+ * (a transform, not `bottom`: the value changes after hydration and moving
+ * the box with `bottom` would count as a layout shift).
  */
 const FLOATING_SAFE_ZONE_PX = 96;
 const HEIGHT_VAR = "--consent-banner-height";
@@ -30,12 +37,18 @@ const HEIGHT_VAR = "--consent-banner-height";
 export default function ConsentBanner() {
   const { hydrated, stored } = useConsent();
   const ui = useConsentUi();
-  const visible = hydrated && (ui.reopened || (!stored && !ui.dismissed));
+  // Server render + hydration pass (consent unknown): render the first-visit
+  // banner so it is in the HTML and painted with the page, instead of
+  // appearing only after the JS loads (it was the LCP element on mobile).
+  // Returning visitors: the <head> consent script hides it through
+  // CONSENT_PREHYDRATION_ATTR, and hydration then removes it.
+  const visible = !hydrated || ui.reopened || (!stored && !ui.dismissed);
 
   if (!visible) return null;
   return (
     <BannerPanel
       key={ui.reopened ? "reopened" : "first-visit"}
+      prehydration={!hydrated}
       reopened={ui.reopened}
       view={ui.view}
       initialAnalytics={stored?.analytics ?? false}
@@ -45,11 +58,13 @@ export default function ConsentBanner() {
 }
 
 function BannerPanel({
+  prehydration,
   reopened,
   view,
   initialAnalytics,
   initialMarketing,
 }: {
+  prehydration: boolean;
   reopened: boolean;
   view: "main" | "preferences";
   initialAnalytics: boolean;
@@ -132,6 +147,7 @@ function BannerPanel({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       data-testid="consent-banner"
+      {...(prehydration ? { [CONSENT_PREHYDRATION_ATTR]: "" } : {})}
       className="fixed inset-x-3 bottom-3 z-[60] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-white/15 bg-[#202020] p-5 text-sm text-white/80 shadow-2xl shadow-black/50 outline-none focus-visible:ring-2 focus-visible:ring-primary sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[min(28rem,calc(100vw-8rem))]"
     >
       <h2 id={titleId} className="font-heading text-base font-bold tracking-wide text-white uppercase">
