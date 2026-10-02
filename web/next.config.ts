@@ -1,7 +1,36 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   /* config options here */
 };
 
-export default nextConfig;
+// -----------------------------------------------------------------------------
+// Sentry (error monitoring). Guide: docs/monitoreo.md
+// -----------------------------------------------------------------------------
+// Source maps are generated and uploaded ONLY when the build runs in CI
+// (Vercel sets CI=1) with SENTRY_AUTH_TOKEN + SENTRY_ORG + SENTRY_PROJECT.
+// Otherwise they are disabled entirely, so no `.map` file is ever public.
+// The token is read from the environment at build time and never reaches
+// the bundle.
+const uploadSourceMaps = Boolean(
+  process.env.CI &&
+    process.env.SENTRY_AUTH_TOKEN &&
+    process.env.SENTRY_ORG &&
+    process.env.SENTRY_PROJECT,
+);
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  // Same-origin tunnel (keep in sync with SENTRY_TUNNEL_ROUTE in
+  // src/lib/monitoring/sentry.ts): avoids ad blockers and keeps the CSP
+  // `connect-src 'self'`.
+  tunnelRoute: "/monitoring",
+  sourcemaps: { disable: !uploadSourceMaps, deleteSourcemapsAfterUpload: true },
+  widenClientFileUpload: uploadSourceMaps,
+  silent: !uploadSourceMaps,
+  // Do not send the plugin's own usage telemetry to Sentry.
+  telemetry: false,
+});
