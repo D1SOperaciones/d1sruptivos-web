@@ -8,6 +8,7 @@ import PlaceholderPhoto from "@/components/PlaceholderPhoto";
 import StatBadge from "@/components/StatBadge";
 import CaseStudyTimeline from "@/components/CaseStudyTimeline";
 import { caseStudies, tagLabels } from "@/lib/data";
+import { readableTextOn } from "@/lib/contrast";
 import { caseStudyJsonLd, JsonLd } from "@/lib/json-ld";
 import { buildPageMetadata, caseStudyDescription, caseStudyTitle } from "@/lib/seo";
 
@@ -46,6 +47,11 @@ export default async function CaseStudyPage({ params }: PageProps) {
   const prev = caseStudies[(index - 1 + caseStudies.length) % caseStudies.length];
   const next = caseStudies[(index + 1) % caseStudies.length];
   const extraImages = project.extraImages ?? [];
+  const extraAlts = project.extraImageAlts ?? [];
+  const photoAlt = project.imageAlt ?? `Foto de ${project.client}`;
+  const extraAlt = (i: number) => extraAlts[i] ?? `Foto de ${project.client}`;
+  // Text on the brand panel adapts to the brand color (the color never changes).
+  const panelTextColor = readableTextOn(project.brandColor);
 
   return (
     <>
@@ -72,7 +78,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
           </Reveal>
 
           <Reveal delay={80}>
-            <p className="mt-8 text-xs font-semibold tracking-widest text-primary uppercase">
+            <p className="mt-8 text-xs font-semibold tracking-widest text-primary-on-dark uppercase">
               {project.industry}
             </p>
             <h1 className="mt-3 text-balance font-heading text-4xl leading-[1.05] font-bold uppercase sm:text-5xl md:text-6xl">
@@ -91,7 +97,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/60">
                 {project.location && (
                   <span className="inline-flex items-center gap-1.5">
-                    <LocationPinIcon className="shrink-0 text-primary" />
+                    <LocationPinIcon className="shrink-0 text-primary-on-dark" />
                     {project.location}
                   </span>
                 )}
@@ -103,10 +109,11 @@ export default async function CaseStudyPage({ params }: PageProps) {
                     href={project.website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-primary transition-colors hover:text-white"
+                    className="inline-flex items-center gap-1 font-semibold text-primary-on-dark transition-colors hover:text-white"
                   >
                     Visitar sitio real
                     <span aria-hidden>↗</span>
+                    <span className="sr-only">(se abre en una pestaña nueva)</span>
                   </a>
                 )}
               </div>
@@ -138,7 +145,10 @@ export default async function CaseStudyPage({ params }: PageProps) {
                 priority
               />
             ) : (
-              <span className="font-heading text-2xl font-bold uppercase text-white/50">
+              <span
+                className="font-heading text-2xl font-bold uppercase"
+                style={{ color: panelTextColor }}
+              >
                 {project.client}
               </span>
             )}
@@ -169,6 +179,8 @@ export default async function CaseStudyPage({ params }: PageProps) {
 
         {project.timeline ? (
           <>
+            {/* Keeps the outline h1 > h2 > h3: the timeline stages are h3. */}
+            <h2 className="sr-only">Cómo lo hicimos</h2>
             <CaseStudyTimeline stages={project.timeline} />
 
             <div className="relative mx-auto mt-16 grid max-w-3xl gap-6 sm:grid-cols-2">
@@ -177,7 +189,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
                   <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
                     <Image
                       src={project.image}
-                      alt={`Foto de ${project.client}`}
+                      alt={photoAlt}
                       fill
                       sizes="(max-width: 1024px) 100vw, 500px"
                       className="object-cover"
@@ -190,7 +202,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
               <Reveal delay={80}>
                 <PhotoOrPlaceholder
                   src={extraImages[0]}
-                  alt={`Foto de ${project.client}`}
+                  alt={extraAlt(0)}
                   label={`foto real de ${project.client} — 2`}
                 />
               </Reveal>
@@ -216,7 +228,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
                   <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
                     <Image
                       src={project.image}
-                      alt={`Foto de ${project.client}`}
+                      alt={photoAlt}
                       fill
                       sizes="(max-width: 1024px) 100vw, 500px"
                       className="object-cover"
@@ -229,7 +241,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
               <Reveal delay={200}>
                 <PhotoOrPlaceholder
                   src={extraImages[0]}
-                  alt={`Foto de ${project.client}`}
+                  alt={extraAlt(0)}
                   label={`foto real de ${project.client} — 2`}
                 />
               </Reveal>
@@ -268,12 +280,12 @@ export default async function CaseStudyPage({ params }: PageProps) {
             <div className="grid gap-6 sm:grid-cols-3">
               <PhotoOrPlaceholder
                 src={extraImages[1]}
-                alt={`Foto de ${project.client}`}
+                alt={extraAlt(1)}
                 label={`${project.client} — 3`}
               />
               <PhotoOrPlaceholder
                 src={extraImages[2]}
-                alt={`Foto de ${project.client}`}
+                alt={extraAlt(2)}
                 label={`${project.client} — 4`}
               />
               <PlaceholderPhoto label={`${project.client} — 5`} />
@@ -287,7 +299,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid-invert" />
           <Reveal>
             <div className="relative mx-auto max-w-2xl rounded-2xl bg-white/70 p-8 text-center">
-              <div className="mb-4 flex justify-center gap-1 text-primary">
+              <div aria-hidden="true" className="mb-4 flex justify-center gap-1 text-primary">
                 {Array.from({ length: 5 }).map((_, star) => (
                   <StarIcon key={star} />
                 ))}
@@ -321,20 +333,20 @@ export default async function CaseStudyPage({ params }: PageProps) {
         </div>
       </section>
 
-      <nav className="border-t border-white/10 bg-bg-dark px-6 py-8">
+      <nav aria-label="Más casos de éxito" className="border-t border-white/10 bg-bg-dark px-6 py-8">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 text-sm">
           <Link
             href={`/portafolio/${prev.slug}`}
             className="flex flex-col text-white/60 transition-colors hover:text-white"
           >
-            <span className="text-xs text-white/40 uppercase">Anterior</span>
+            <span className="text-xs text-white/60 uppercase">Anterior</span>
             {prev.client}
           </Link>
           <Link
             href={`/portafolio/${next.slug}`}
             className="flex flex-col text-right text-white/60 transition-colors hover:text-white"
           >
-            <span className="text-xs text-white/40 uppercase">Siguiente</span>
+            <span className="text-xs text-white/60 uppercase">Siguiente</span>
             {next.client}
           </Link>
         </div>
