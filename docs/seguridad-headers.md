@@ -21,7 +21,7 @@ Se aplican a todas las rutas (`source: "/:path*"`): páginas, `/api/quote`, `rob
 
 ### Opciones evaluadas (guía `node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md`)
 
-1. **Nonce por request (proxy).** La guía es explícita: "you **must use dynamic rendering** to add nonces"; "Static optimization and ISR are disabled", "Pages cannot be cached by CDNs", "PPR is incompatible". Hoy todas las páginas son ○/● (prerender estático servido desde la CDN de Vercel, `Cache-Control: s-maxage=31536000`, `x-nextjs-cache: HIT`). Con nonce pasarían a ƒ: cada visita renderiza en una función serverless, sube el TTFB (sobre todo en frío) y se arriesga la meta de Lighthouse móvil ≥ 90. **Descartada.**
+1. **Nonce por request (proxy).** La guía es explícita: "you **must use dynamic rendering** to add nonces"; "Static optimization and ISR are disabled", "Pages cannot be cached by CDNs", "PPR is incompatible". Hoy todas las páginas son ○/● (prerender estático: en Hostinger el servidor Node lo entrega ya generado, sin renderizar por visita; en Vercel, plan B, sale de su CDN con `x-nextjs-cache: HIT`). Con nonce pasarían a ƒ: cada visita renderiza en el servidor, sube el TTFB (sobre todo en frío) y se arriesga la meta de Lighthouse móvil ≥ 90. **Descartada.**
 2. **SRI experimental (`experimental.sri`).** La guía la presenta como alternativa estática. Experimento hecho en esta rama (build con `experimental: { sri: { algorithm: "sha256" } }`, HTML de `/`):
 
    ```
@@ -103,13 +103,13 @@ Zod 4 prueba `new Function("")` para su JIT; aunque atrapa el error, el navegado
 
 1. Validación: build con `CSP_REPORT_ONLY=true` (header `Content-Security-Policy-Report-Only`) y `CSP_REPORT_ONLY=true E2E_PORT=3400 npx playwright test e2e/security-headers.spec.ts` contra ese build. Así se detectó la sonda de Zod; tras corregirla, 0 violaciones.
 2. Enforce (default actual): `E2E_PORT=3400 npm run test:e2e` completo en verde con la CSP aplicada.
-3. Para agregar un proveedor nuevo: añadir su origen en `security-headers.ts`, desplegar un Preview con `CSP_REPORT_ONLY=true`, revisar la consola ("[Report Only] Refused to…") y pasar a enforce quitando la variable. `CSP_REPORT_ONLY` se lee al cargar la config (build): cambiarla requiere redeploy.
+3. Para agregar un proveedor nuevo: añadir su origen en `security-headers.ts`, desplegarlo en staging con `CSP_REPORT_ONLY=true` (hPanel), revisar la consola ("[Report Only] Refused to…") y pasar a enforce quitando la variable. `CSP_REPORT_ONLY` se lee al cargar la config (build): cambiarla requiere redeploy.
 
 **Mejora pendiente (no trivial hoy):** recolectar violaciones reales con `report-to`/`report-uri`. El tunnel de Sentry (`/monitoring`) acepta envelopes del SDK, no reportes CSP; Sentry ofrece un endpoint propio de "Security Header Reports" (`https://oXXX.ingest.sentry.io/api/<project>/security/?sentry_key=…`) que requiere el DSN y agregar ese host a la política. Hacerlo cuando infra-devops tenga el proyecto de Sentry creado.
 
 ## HSTS preload
 
-No se incluye `preload`. Requisitos antes de activarlo: dominio definitivo en Vercel, **todos** los subdominios de `d1sruptivos.com` sirviendo HTTPS (incluidos los de correo/CRM si los hay), y registro en hstspreload.org. Es difícil de revertir (meses). Decisión de Armando con infra-devops.
+No se incluye `preload`. Requisitos antes de activarlo: dominio definitivo en producción (Hostinger), **todos** los subdominios de `d1sruptivos.com` sirviendo HTTPS (incluidos los de correo/CRM: p. ej. el CNAME de seguimiento de clics de GoHighLevel `email.envios.d1sruptivos.com`, ver `docs/correo-spf-dkim-dmarc.md`), y registro en hstspreload.org. Es difícil de revertir (meses). Decisión de Armando con infra-devops.
 
 ## Verificación
 
