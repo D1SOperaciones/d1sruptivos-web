@@ -38,14 +38,16 @@ Depende del banner de consentimiento (`docs/consentimiento-cookies.md`).
 7. **Dimensiones personalizadas** (Administrar → Definiciones personalizadas → Crear, ámbito *Evento*) para poder reportar los parámetros: `services`, `budget`, `case_slug`, `location`, `method`.
 8. **Filtro de tráfico interno** (opcional): Flujo → Configurar etiqueta → Definir tráfico interno con la IP de la oficina.
 
-## Variables en Vercel
+## Variables en Hostinger (hPanel)
 
-| Variable | Entornos | Valor |
+hPanel → Websites → app Node.js → **Environment variables** (tabla completa: `docs/deploy-hostinger.md`, sección 5).
+
+| Variable | Apps | Valor |
 | --- | --- | --- |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | **Production** | `G-XXXXXXXXXX` de la propiedad |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | **Producción** | `G-XXXXXXXXXX` de la propiedad |
 
-- Dejarla **sin definir en Preview** para no ensuciar la propiedad de producción (o crear una propiedad aparte para previews).
-- Es pública (no es secreto) y se lee en **build**: tras cambiarla, hacer *Redeploy*.
+- Dejarla **sin definir en staging** para no ensuciar la propiedad de producción (o crear una propiedad aparte para staging).
+- Es pública (no es secreto) y se lee en **build**: guardar la variable en hPanel redespliega la app (si no, *Deployments → Redeploy*).
 - Un valor con formato inválido se ignora (no se carga GA y se avisa en el log del build).
 
 ## Verificar (DebugView y Tiempo real)
