@@ -93,7 +93,7 @@ En los entornos desplegados (`APP_ENV=production` o `staging` en Hostinger; en V
 | Consent Mode v2 | `components/consent/ConsentModeDefault.tsx` (inline en `<head>`) | `'unsafe-inline'` |
 | next/font, next/image | mismo origen (fuentes autoalojadas, `/_next/image`) | `'self'`, `data:`, `blob:` |
 | Sentry | `tunnelRoute: "/monitoring"` (infra-devops) | mismo origen → `connect-src 'self'`. Si se activa Session Replay, ya está `worker-src 'self' blob:`. |
-| Resend, GoHighLevel, Upstash, Meta CAPI | llamadas **de servidor** desde `/api/quote` | No van en la CSP. |
+| GoHighLevel, SMTP, Upstash, Meta CAPI, Turnstile siteverify | llamadas **de servidor** desde `/api/quote` | No van en la CSP. |
 
 ### Hallazgo corregido: sonda de `eval` de Zod
 
@@ -126,3 +126,10 @@ No se incluye `preload`. Requisitos antes de activarlo: dominio definitivo en Ve
 - `npm audit --omit=dev`: 0 vulnerabilidades (Next 16.3.8 ya incluía los parches).
 - `npm audit` completo: había 1 high en `brace-expansion` (dev, vía ESLint/typescript-estree, DoS por expansión cuadrática y recursión sin límite: GHSA-q2hr-2g5m-vwhr, GHSA-qhr7-859c-m2p7, GHSA-6j4f-fj2g-mc7p); corregido con `npm audit fix` sin `--force` (1.1.18 → 1.1.21 y 5.0.9 → 5.0.12). Resultado: 0.
 - `.github/dependabot.yml`: npm en `/web` semanal (lunes 09:00 CDMX) agrupando minor/patch en un PR y los parches de seguridad en otro; majors como PRs individuales. github-actions mensual. **No hay workflows de CI todavía**: Dependabot abrirá PRs pero nada correrá `lint`/`build`/E2E automáticamente sobre ellos; conviene un workflow mínimo (infra-devops). Las alertas y security updates se activan en GitHub → Settings → Code security (Pendiente humano).
+
+### Revisión Fase 6 (Hostinger + GHL API v2)
+
+- `npm audit --omit=dev`: 0 vulnerabilidades. `npm audit` completo: 5 high en la cadena **solo de desarrollo** `braces` → `micromatch` → `fast-glob` → `@next/eslint-plugin-next` → `eslint-config-next` (GHSA-vfj7-8cjw-p6xm, DoS por patrones anidados). No tiene arreglo sin `--force` (que bajaría `eslint-config-next` a 14.x, incompatible con Next 16). Riesgo aceptado: solo corre en lint local/CI con patrones del propio repo; no llega al servidor ni al bundle. Dependabot lo cerrará cuando `eslint-config-next` publique la versión corregida.
+- Ya hay CI (`.github/workflows/ci.yml`): lint, build y E2E en cada PR (incluidos los de Dependabot) **sin secretos**, con `pull_request` (no `pull_request_target`) y `permissions: contents: read`. Acciones fijadas a SHA de commit con comentario de versión y `persist-credentials: false`; Dependabot (`github-actions`) actualiza ambos.
+- Headers verificados en el servidor **standalone** (`node .next/standalone/server.js`, build `APP_ENV=staging`): CSP con `upgrade-insecure-requests`, HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP y `X-Robots-Tag: noindex, nofollow` en páginas, `/api/quote`, 404 y `/_next/static`. Sin `X-Powered-By`.
+- Redirección por host (`web/src/lib/host-redirects.ts`): el destino es fijo (`https://www.d1sruptivos.com`), así que un `Host` o `X-Forwarded-Host` arbitrario no produce un open redirect; con otro host las reglas legacy responden rutas relativas (`/cotizar`) y `//evil.example` se normaliza a una ruta local.

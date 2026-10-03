@@ -146,10 +146,10 @@ Fuente de verdad: `web/.env.example` (ahí está el detalle de cada una). En hPa
 
 ## 6. Salvaguarda de `APP_ENV` (qué pasa si se olvida)
 
-Sin `APP_ENV` el código asume `development`: `robots.txt` le diría a Google que no rastree el sitio y `/cotizar` podría quedar simulado. Para que eso no pase en silencio hay tres capas (`web/src/lib/deploy-env.ts`):
+Sin `APP_ENV` el código asume `development`: `robots.txt` le diría a Google que no rastree el sitio. `/cotizar` **nunca** queda simulado en un servidor compilado (`next start` / standalone): si falta `APP_ENV` en build y runtime, o si el `APP_ENV` de runtime contradice al del build, el endpoint responde **503** y registra `[quote] MISCONFIGURED ... APP_ENV (...)` (`web/src/lib/quote/config.ts`, `deploymentEnvProblem`). Solo `next dev` o un servidor con `APP_ENV=development` explícito (local, CI, E2E) simulan. Para que el problema no pase en silencio hay tres capas más (`web/src/lib/deploy-env.ts`):
 
 1. **Build (`next build`):** falla con un recuadro `[env] DEPLOYMENT ENVIRONMENT PROBLEM` si:
-   - falta `APP_ENV` y el build tiene señales de ser un deploy (`NEXT_PUBLIC_SITE_URL` https pública, o secretos como `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `GHL_*`, `SENTRY_AUTH_TOKEN`…);
+   - falta `APP_ENV` y el build tiene señales de ser un deploy (`NEXT_PUBLIC_SITE_URL` https pública, o secretos como `TURNSTILE_SECRET_KEY`, `SMTP_PASS`, `GHL_*`, `SENTRY_AUTH_TOKEN`…);
    - `APP_ENV` tiene un valor inválido, o contradice a `NEXT_PUBLIC_APP_ENV`;
    - `APP_ENV` es `production`/`staging` y `NEXT_PUBLIC_SITE_URL` falta, no es https, es localhost, o (en staging) apunta a producción.
 
@@ -217,6 +217,8 @@ En Hostinger la app no recibe la conexión del visitante: recibe la del proxy we
   Comparar con tu IP pública real (<https://ifconfig.me>). La IP real debe aparecer al final de la cadena y `1.2.3.4` al principio; si `X-Real-IP` sigue siendo `5.6.7.8`, Hostinger no la sobrescribe y **no** se puede usar.
 
 `getClientIp` (`web/src/lib/quote/rate-limit.ts`) ya implementa esto: ignora `X-Real-IP` y toma la entrada `N` desde el final de `X-Forwarded-For`, con `N` = variable de servidor `TRUSTED_PROXY_HOPS` (1 por defecto). Si la verificación muestra otra cosa, ajustar esa variable en hPanel (no requiere cambiar código).
+
+Detalles: `TRUSTED_PROXY_HOPS` solo acepta un entero de 1 a 5 (otro valor → 1 y un aviso en el log). La entrada elegida debe ser una IP válida (se quitan puerto, corchetes IPv6 y `::ffff:`); si no lo es, la IP queda como `unknown` (todos esos envíos comparten un mismo cupo) y en production/staging se registra `[quote] client IP unavailable`. Si ese aviso aparece en Runtime Logs, el valor de `TRUSTED_PROXY_HOPS` está mal o el proxy dejó de mandar `X-Forwarded-For`. Las IPv6 se limitan por bloque `/64`. La misma IP va a Turnstile (`remoteip`) y a Meta CAPI (`client_ip_address`).
 
 ## 11. Plan B: Vercel
 
