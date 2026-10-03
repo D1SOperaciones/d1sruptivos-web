@@ -5,12 +5,14 @@ import { test as base, expect, type APIRequestContext } from "@playwright/test";
  * API tests for POST /api/quote against the real route handler.
  *
  * They rely on the fallback mode: the E2E server (`next start`) must run
- * WITHOUT provider keys (no RESEND_API_KEY / GHL_WEBHOOK_URL / TURNSTILE_* /
- * UPSTASH_* in .env.local), so:
+ * WITHOUT provider keys (no GHL_* / SMTP_* / TURNSTILE_* / UPSTASH_* in
+ * .env.local) and without APP_ENV (local dev mode), so:
  *  - valid requests answer `{ ok: true, simulated: true }` and nothing is sent;
  *  - Turnstile uses Cloudflare's official "always passes" TEST secret (the
  *    server still calls siteverify, so these tests need internet access);
  *  - the rate limit runs in memory (5 / hour / IP).
+ * The delivery chain itself (GHL API, webhook, SMTP backup) is covered with
+ * local fakes in e2e/quote-ghl.spec.ts.
  * Each test gets its own fake client IP (X-Forwarded-For, trusted only outside
  * Vercel) so the rate limit of one test does not leak into another.
  * Only the "desktop" project runs them: they test the server, not a viewport.
