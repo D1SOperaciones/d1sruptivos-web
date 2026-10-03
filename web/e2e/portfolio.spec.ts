@@ -15,9 +15,14 @@ test.describe("portfolio case studies", () => {
       await expect(page.locator("h1")).toHaveText(project.headline);
       if (project.isotipo) {
         // "Isotipo degradado" hero: no full-logo panel. The isotipo is a
-        // decorative watermark (alt="") and the client name lives in the h1.
-        await expect(page.locator(`img[src="${project.isotipo}"]`)).toBeVisible();
-        await expect(page.locator(`img[src="${project.isotipo}"]`)).toHaveAttribute("alt", "");
+        // decorative watermark inlined as <svg> (no request, not an LCP
+        // image), hidden from assistive tech; the client name lives in the h1.
+        const hero = page.locator("main section").first();
+        const watermark = hero.locator('[aria-hidden="true"] > svg[aria-hidden="true"]');
+        await expect(watermark).toHaveCount(1);
+        await expect(watermark).toBeVisible();
+        await expect(watermark).toHaveAttribute("focusable", "false");
+        await expect(hero.locator(`img[src="${project.isotipo}"]`)).toHaveCount(0);
         await expect(page.locator("h1")).toContainText(project.client);
         await expectNoHorizontalOverflow(page);
         return;
