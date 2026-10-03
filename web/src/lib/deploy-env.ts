@@ -113,6 +113,17 @@ export function checkBuildEnv(env: EnvRecord): EnvCheckResult {
     }
   }
 
+  if (appEnv === "development") {
+    // e.g. .env.example (APP_ENV=development) imported as-is into hPanel.
+    const site = hostOf(env.NEXT_PUBLIC_SITE_URL);
+    if (site && site.protocol === "https:" && !isLocalHost(site.hostname)) {
+      errors.push(
+        `APP_ENV=development but NEXT_PUBLIC_SITE_URL is a public URL (${env.NEXT_PUBLIC_SITE_URL?.trim()}): this looks like a deployed app. ` +
+          `Use APP_ENV=production or staging there (a development build blocks search engines and simulates /cotizar).`,
+      );
+    }
+  }
+
   if (appEnv === "production" || appEnv === "staging") {
     const raw = env.NEXT_PUBLIC_SITE_URL?.trim();
     const site = hostOf(raw);

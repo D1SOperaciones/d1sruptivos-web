@@ -38,6 +38,12 @@ test.describe("build guard (checkBuildEnv)", () => {
 
   test("explicit development is quiet", () => {
     expect(checkBuildEnv({ APP_ENV: "development" })).toEqual({ appEnv: "development", errors: [], warnings: [] });
+    expect(checkBuildEnv({ APP_ENV: "development", RESEND_API_KEY: "x" }).errors).toEqual([]);
+  });
+
+  test("development with a public site URL (e.g. .env.example imported in hPanel) fails", () => {
+    expect(checkBuildEnv({ APP_ENV: "development", NEXT_PUBLIC_SITE_URL: PROD_URL }).errors).toHaveLength(1);
+    expect(checkBuildEnv({ APP_ENV: "development", NEXT_PUBLIC_SITE_URL: "http://localhost:3000" }).errors).toEqual([]);
   });
 
   test("forgotten APP_ENV on a configured server fails the build", () => {
