@@ -10,8 +10,10 @@
  * - Upstash outage / timeout: fail OPEN (allow) and log. A Redis hiccup must
  *   not block real prospects; Turnstile still blocks bots.
  *
- * The IP is never stored in clear: the key is a truncated SHA-256 hash.
+ * The IP is never stored in clear: the key is a truncated SHA-256 hash of
+ * `rateLimitSubject(ip)` (IPv6 is limited per /64).
  */
+import { isIP } from "node:net";
 import { Ratelimit } from "@upstash/ratelimit";
 import { getRedis } from "./redis";
 
@@ -76,7 +78,7 @@ async function hashIp(ip: string): Promise<string> {
 }
 
 export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
-  const key = await hashIp(ip);
+  const key = await hashIp(rateLimitSubject(ip));
   const limiter = getUpstashLimiter();
   if (!limiter) return memoryLimit(key, Date.now());
 
@@ -104,20 +106,101 @@ export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
  * undocumented on Hostinger and a client can send it.
  *
  * TRUSTED_PROXY_HOPS (server env): 1 by default (Hostinger web proxy), 2 with
- * the Hostinger CDN enabled. Verify the value in staging before launch
- * (docs/deploy-hostinger.md, "IP real"). Turnstile stays the hard gate.
+ * the Hostinger CDN enabled. Only an integer from 1 to 5 is accepted;
+ * anything else ("2abc", "0", "-1") falls back to 1 and warns once. Verify
+ * the value in staging before launch (docs/deploy-hostinger.md, "IP real").
+ * Turnstile stays the hard gate.
+ *
+ * The selected entry must be a valid IP (ports, IPv6 brackets and zone ids
+ * are stripped, IPv4-mapped IPv6 is unmapped). Otherwise the result is
+ * "unknown": shared rate-limit bucket, no `remoteip` for Turnstile and no IP
+ * for Meta CAPI. The handler passes the SAME value to the rate limit,
+ * Turnstile and Meta CAPI (lib/quote/handler.ts).
  */
-function trustedProxyHops(): number {
-  const parsed = Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "", 10);
-  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 5 ? parsed : 1;
+export const DEFAULT_TRUSTED_PROXY_HOPS = 1;
+export const MAX_TRUSTED_PROXY_HOPS = 5;
+
+/** `null` when the value is set but invalid. */
+export function parseTrustedProxyHops(raw: string | undefined): number | null {
+  const value = raw?.trim();
+  if (!value) return DEFAULT_TRUSTED_PROXY_HOPS;
+  if (!/^\d{1,2}$/.test(value)) return null;
+  const parsed = Number(value);
+  return parsed >= 1 && parsed <= MAX_TRUSTED_PROXY_HOPS ? parsed : null;
 }
 
-export function getClientIp(request: Request): string {
+let warnedInvalidHops = false;
+
+function trustedProxyHops(): number {
+  const parsed = parseTrustedProxyHops(process.env.TRUSTED_PROXY_HOPS);
+  if (parsed !== null) return parsed;
+  if (!warnedInvalidHops) {
+    warnedInvalidHops = true;
+    console.warn(
+      `[quote] TRUSTED_PROXY_HOPS must be an integer from 1 to ${MAX_TRUSTED_PROXY_HOPS}; using ${DEFAULT_TRUSTED_PROXY_HOPS}.`,
+    );
+  }
+  return DEFAULT_TRUSTED_PROXY_HOPS;
+}
+
+const IPV4_WITH_PORT = /^(\d{1,3}(?:\.\d{1,3}){3}):\d{1,5}$/;
+const BRACKETED_IPV6 = /^\[([^\]]{2,60})\](?::\d{1,5})?$/;
+const IPV4_MAPPED = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/;
+
+/**
+ * One `X-Forwarded-For` entry -> canonical IP string, or `null` when it is
+ * not an IP address ("unknown", a hostname, garbage).
+ */
+export function parseForwardedIp(entry: string): string | null {
+  let value = entry.trim();
+  if (value.length === 0 || value.length > 64) return null;
+  const bracketed = BRACKETED_IPV6.exec(value);
+  const withPort = bracketed ? null : IPV4_WITH_PORT.exec(value);
+  if (bracketed) value = bracketed[1];
+  else if (withPort) value = withPort[1];
+  value = value.toLowerCase();
+  const zone = value.indexOf("%");
+  if (zone !== -1) value = value.slice(0, zone);
+  const mapped = IPV4_MAPPED.exec(value);
+  if (mapped) value = mapped[1];
+  return isIP(value) ? value : null;
+}
+
+export function getClientIp(request: Request, hops: number = trustedProxyHops()): string {
   const chain = (request.headers.get("x-forwarded-for") ?? "")
     .split(",")
     .map((part) => part.trim())
     .filter(Boolean);
   if (chain.length === 0) return "unknown";
-  const index = Math.max(0, chain.length - trustedProxyHops());
-  return chain[index].slice(0, 64);
+  // Fewer entries than hops: the left-most one was still written by a proxy.
+  const index = Math.max(0, chain.length - hops);
+  return parseForwardedIp(chain[index]) ?? "unknown";
+}
+
+/** Valid IPv6 address -> its 8 groups in hex, without leading zeros. */
+function expandIpv6(ip: string): string[] {
+  let address = ip;
+  const v4Tail = /(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(address);
+  if (v4Tail) {
+    const [a, b, c, d] = v4Tail.slice(1).map(Number);
+    address = `${address.slice(0, v4Tail.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head, tail] = address.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail === undefined ? [] : tail ? tail.split(":") : [];
+  const groups =
+    tail === undefined
+      ? left
+      : [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right];
+  return groups.map((group) => Number.parseInt(group, 16).toString(16));
+}
+
+/**
+ * Rate-limit subject of an IP: IPv4 as is, IPv6 collapsed to its /64. A home
+ * or a mobile device usually owns a whole /64, so a per-address limit could
+ * be bypassed by rotating the interface id.
+ */
+export function rateLimitSubject(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  return `${expandIpv6(ip).slice(0, 4).join(":")}::/64`;
 }

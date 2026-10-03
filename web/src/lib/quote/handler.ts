@@ -32,7 +32,7 @@ import {
   toFieldErrors,
 } from "@/lib/quote-schema";
 import { SITE_URL } from "@/lib/site";
-import { resolveQuoteConfig } from "./config";
+import { isStrictEnvironment, resolveQuoteConfig } from "./config";
 import { deliverLead, type DeliveryDeps } from "./deliver";
 import type { QuoteLead } from "./ghl-api";
 import { jsonError, jsonOk, isAllowedOrigin, readBodyWithLimit } from "./http";
@@ -78,6 +78,11 @@ export async function handleQuote(request: NextRequest, deps: QuoteHandlerDeps =
   }
 
   const ip = getClientIp(request);
+  if (ip === "unknown" && isStrictEnvironment()) {
+    // Behind Hostinger's proxy this means TRUSTED_PROXY_HOPS is wrong or the
+    // proxy stopped sending X-Forwarded-For: every such request shares one bucket.
+    logQuote("warn", "client IP unavailable (check TRUSTED_PROXY_HOPS / X-Forwarded-For)");
+  }
   const rate = await checkRateLimit(ip);
   if (rate.pending) schedule(rate.pending);
   if (rate.backend === "upstash-failed-open") {
