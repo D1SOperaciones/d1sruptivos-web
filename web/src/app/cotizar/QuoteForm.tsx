@@ -6,14 +6,15 @@ import { budgetRanges, serviceOptions } from "@/lib/data";
 import TurnstileWidget from "./TurnstileWidget";
 import { captureFirstTouch, readAttribution } from "./attribution";
 import { track } from "@/lib/analytics/track";
-import {
-  QUOTE_HONEYPOT_FIELD,
-  QUOTE_TURNSTILE_ACTION,
-  quoteFieldsSchema,
-  toFieldErrors,
-  type QuoteFieldErrors,
-  type QuoteFieldsInput,
-} from "@/lib/quote-schema";
+import { QUOTE_HONEYPOT_FIELD, QUOTE_TURNSTILE_ACTION } from "@/lib/quote-common";
+import type { QuoteFieldErrors, QuoteFieldsInput } from "@/lib/quote-schema";
+
+/**
+ * The Zod validation (quote-schema.ts, ~90 KB gzip) is only needed on submit,
+ * so it is not part of the page's initial JavaScript: it is fetched when the
+ * visitor starts using the form (see warmUpValidation) and awaited on submit.
+ */
+const loadValidation = () => import("@/lib/quote-schema");
 
 interface FormState {
   name: string;
@@ -124,6 +125,18 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
     captureFirstTouch();
   }, []);
 
+  /**
+   * Fetches the validation chunk as soon as the visitor starts using the
+   * form (first focus or press inside it), so it is ready long before the
+   * submit (which awaits it anyway). Visitors who only read the page never
+   * download or evaluate Zod.
+   */
+  function warmUpValidation() {
+    loadValidation().catch(() => {
+      // Retried on submit.
+    });
+  }
+
   // a11y: after a failed validation, move focus to the first invalid field
   // (its error is announced through aria-describedby). Bumped on each attempt.
   const formRef = useRef<HTMLFormElement>(null);
@@ -174,29 +187,44 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (inFlightRef.current) return;
+    // Taken before awaiting the validation chunk, so a double submit cannot
+    // slip in while it loads. Released on every early return below.
+    inFlightRef.current = true;
+
+    let validation: Awaited<ReturnType<typeof loadValidation>>;
+    try {
+      validation = await loadValidation();
+    } catch {
+      inFlightRef.current = false;
+      setSubmitError(errorMessages.generic);
+      setStatus("error");
+      return;
+    }
 
     const input: QuoteFieldsInput = form;
-    const parsed = quoteFieldsSchema.safeParse(input);
+    const parsed = validation.quoteFieldsSchema.safeParse(input);
     if (!parsed.success) {
-      setErrors(toFieldErrors(parsed.error));
+      inFlightRef.current = false;
+      setErrors(validation.toFieldErrors(parsed.error));
       setFocusErrorSignal((n) => n + 1);
       return;
     }
     setErrors({});
 
     if (!turnstileSiteKey || turnstileFailed) {
+      inFlightRef.current = false;
       setSubmitError(errorMessages.verificationUnavailable);
       setStatus("error");
       return;
     }
     if (!turnstileToken) {
+      inFlightRef.current = false;
       setSubmitError(errorMessages.verification);
       setStatus("error");
       return;
     }
 
     idempotencyKeyRef.current ??= newIdempotencyKey();
-    inFlightRef.current = true;
     setStatus("submitting");
     setSubmitError(null);
 
@@ -288,6 +316,8 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
     <form
       ref={formRef}
       onSubmit={handleSubmit}
+      onFocus={warmUpValidation}
+      onPointerDown={warmUpValidation}
       noValidate
       aria-busy={submitting}
       data-verification={turnstileToken ? "ready" : "pending"}
