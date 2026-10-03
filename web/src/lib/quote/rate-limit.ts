@@ -100,6 +100,13 @@ export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
  * Client IP. On Vercel, `x-real-ip` / `x-forwarded-for` are set by the edge
  * and cannot be spoofed by the client. Outside Vercel (local `next start`)
  * they are client-controlled: acceptable for dev/tests only.
+ *
+ * TODO(infra): production moves to Hostinger. Until infra-devops confirms
+ * which header its proxy sets (and that it OVERWRITES, not appends to, any
+ * value sent by the client), the per-IP rate limit and the IP sent to
+ * Turnstile / Meta CAPI can be spoofed there by sending `X-Real-IP` or
+ * `X-Forwarded-For`. Turnstile stays the hard gate. Fix: read only the
+ * header Hostinger guarantees (or the right-most trusted hop of XFF).
  */
 export function getClientIp(request: Request): string {
   const real = request.headers.get("x-real-ip")?.trim();

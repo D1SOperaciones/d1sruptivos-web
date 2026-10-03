@@ -130,6 +130,87 @@ export type QuoteFieldsInput = z.input<typeof quoteFieldsSchema>;
 export type QuoteFields = z.output<typeof quoteFieldsSchema>;
 export type QuoteField = keyof QuoteFields;
 
+/** Max lengths for the optional first-touch attribution (characters). */
+export const ATTRIBUTION_LIMITS = {
+  utm: 150,
+  clickId: 255,
+  landingPage: 300,
+  referrer: 300,
+} as const;
+
+/** Single-line text, clamped. Anything else (or empty) becomes `undefined`. */
+function cleanText(value: unknown, max: number): string | undefined {
+  if (typeof value !== "string" || value.length > 4 * max) return undefined;
+  const clean = normalizeSingleLine(value);
+  return clean ? clean.slice(0, max) : undefined;
+}
+
+/** gclid / fbclid: URL-safe token characters only. */
+function cleanClickId(value: unknown): string | undefined {
+  const clean = cleanText(value, ATTRIBUTION_LIMITS.clickId);
+  return clean && /^[\w.-]+$/.test(clean) ? clean : undefined;
+}
+
+/** Same-site path only (no query, no fragment, no scheme / host). */
+function cleanLandingPage(value: unknown): string | undefined {
+  const clean = cleanText(value, ATTRIBUTION_LIMITS.landingPage);
+  return clean && /^\/(?!\/)[^\s?#\\]*$/.test(clean) ? clean : undefined;
+}
+
+/**
+ * External referrer reduced to `origin + pathname`: query strings and
+ * fragments can carry personal data (search terms, emails, tokens).
+ */
+export function cleanReferrer(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > 2048) return undefined;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+    if (url.username || url.password) return undefined;
+    const reduced = `${url.origin}${url.pathname === "/" ? "" : url.pathname}`;
+    return reduced.length <= ATTRIBUTION_LIMITS.referrer ? reduced : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const lenient = (fn: (value: unknown) => string | undefined) => z.unknown().transform(fn).optional();
+const utmField = lenient((v) => cleanText(v, ATTRIBUTION_LIMITS.utm));
+
+/**
+ * First-touch attribution captured in the browser (sessionStorage, no
+ * cookies; see app/cotizar/attribution.ts). Every field is optional and
+ * LENIENT: a malformed value is dropped instead of rejecting the lead.
+ * Unknown keys drop the whole object (the lead itself still goes through).
+ */
+export const quoteAttributionSchema = z.strictObject({
+  utmSource: utmField,
+  utmMedium: utmField,
+  utmCampaign: utmField,
+  utmTerm: utmField,
+  utmContent: utmField,
+  gclid: lenient(cleanClickId),
+  fbclid: lenient(cleanClickId),
+  landingPage: lenient(cleanLandingPage),
+  referrer: lenient(cleanReferrer),
+});
+
+export type QuoteAttribution = Partial<Record<keyof z.output<typeof quoteAttributionSchema>, string>>;
+export const QUOTE_ATTRIBUTION_KEYS = Object.keys(quoteAttributionSchema.shape) as (keyof QuoteAttribution)[];
+
+/** Parses untrusted attribution; returns only the fields that survived (or `undefined`). */
+export function parseAttribution(value: unknown): QuoteAttribution | undefined {
+  if (value === undefined || value === null) return undefined;
+  const parsed = quoteAttributionSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  const out: QuoteAttribution = {};
+  for (const key of QUOTE_ATTRIBUTION_KEYS) {
+    const v = parsed.data[key];
+    if (v) out[key] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /**
  * Full body of POST /api/quote: the visitor fields plus request metadata.
  * `strictObject` rejects unknown keys (no silent extra data).
@@ -144,6 +225,8 @@ export const quoteRequestSchema = z.strictObject({
   [QUOTE_HONEYPOT_FIELD]: z.string().max(500).default(""),
   /** Milliseconds between form mount and submit, measured in the browser. */
   elapsedMs: z.number().int().min(0).max(7 * 24 * 60 * 60 * 1000),
+  /** Optional first-touch UTMs, click ids, landing page and referrer (lenient). */
+  attribution: z.unknown().transform(parseAttribution).optional(),
 });
 
 export type QuoteRequest = z.output<typeof quoteRequestSchema>;

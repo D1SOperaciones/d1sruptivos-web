@@ -1,14 +1,16 @@
 /**
- * GoHighLevel (LeadConnector) Inbound Webhook. SERVER ONLY.
+ * GoHighLevel Inbound Webhook (plan B). SERVER ONLY.
  *
- * Sends a flat JSON payload (documented in docs/cotizar-backend.md) to the
- * workflow trigger URL in `GHL_WEBHOOK_URL`. Hard timeout: 5 s. Errors are
- * thrown to the caller, which logs them without failing the visitor request
- * (the internal email still carries the full lead).
+ * Used when there is no API token (`GHL_PRIVATE_TOKEN`), or when the API
+ * failed. Sends a flat JSON payload (documented in docs/cotizar-backend.md)
+ * to the workflow trigger URL in `GHL_WEBHOOK_URL`; the GHL workflow creates
+ * the contact and the opportunity. Hard timeout, no redirects, no retry
+ * (a timed-out webhook may still have fired the workflow).
  */
-import type { QuoteRequest } from "@/lib/quote-schema";
+import type { QuoteLead } from "./ghl-api";
+import { buildGhlTags } from "./ghl-api";
 
-export const CRM_TIMEOUT_MS = 5000;
+export const CRM_TIMEOUT_MS = 4000;
 
 /** Flat payload so GHL's "Inbound Webhook" trigger can map each key. */
 export interface GhlLeadPayload {
@@ -25,13 +27,26 @@ export interface GhlLeadPayload {
   budget: string;
   message: string;
   page_url: string;
+  /** Comma-separated: "web, cotizar[, utm:<source>]". */
+  tags: string;
+  utm_source: string;
+  utm_medium: string;
+  utm_campaign: string;
+  utm_term: string;
+  utm_content: string;
+  gclid: string;
+  fbclid: string;
+  landing_page: string;
+  referrer: string;
 }
 
-export function buildGhlPayload(quote: QuoteRequest, submittedAt: Date, pageUrl: string): GhlLeadPayload {
+export function buildGhlPayload(lead: QuoteLead): GhlLeadPayload {
+  const { quote } = lead;
+  const a = quote.attribution ?? {};
   const [first, ...rest] = quote.name.split(" ");
   return {
     source: "website_cotizar",
-    submitted_at: submittedAt.toISOString(),
+    submitted_at: lead.submittedAt.toISOString(),
     reference: quote.idempotencyKey,
     first_name: first ?? quote.name,
     last_name: rest.join(" "),
@@ -42,19 +57,41 @@ export function buildGhlPayload(quote: QuoteRequest, submittedAt: Date, pageUrl:
     services: quote.services.join(", "),
     budget: quote.budget,
     message: quote.message,
-    page_url: pageUrl,
+    page_url: lead.pageUrl,
+    tags: buildGhlTags(quote).join(", "),
+    utm_source: a.utmSource ?? "",
+    utm_medium: a.utmMedium ?? "",
+    utm_campaign: a.utmCampaign ?? "",
+    utm_term: a.utmTerm ?? "",
+    utm_content: a.utmContent ?? "",
+    gclid: a.gclid ?? "",
+    fbclid: a.fbclid ?? "",
+    landing_page: a.landingPage ? `${lead.siteUrl}${a.landingPage}` : "",
+    referrer: a.referrer ?? "",
   };
 }
 
-export async function sendLeadToCrm(webhookUrl: string, payload: GhlLeadPayload): Promise<void> {
-  const res = await fetch(webhookUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(CRM_TIMEOUT_MS),
-    cache: "no-store",
-    redirect: "error",
-  });
+export async function sendLeadToCrm(
+  webhookUrl: string,
+  payload: GhlLeadPayload,
+  timeoutMs: number = CRM_TIMEOUT_MS,
+): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+      redirect: "error",
+    });
+  } catch (error) {
+    // Never echo the URL (it authorizes writes into the CRM).
+    const name = error instanceof Error ? error.name : "";
+    throw new Error(`GHL webhook ${name === "TimeoutError" || name === "AbortError" ? "timeout" : "network error"}`);
+  }
+  await res.body?.cancel().catch(() => {});
   if (!res.ok) {
     throw new Error(`GHL webhook responded ${res.status}`);
   }

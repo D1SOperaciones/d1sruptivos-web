@@ -10,7 +10,7 @@ export const TURNSTILE_ACTION = QUOTE_TURNSTILE_ACTION;
 /**
  * Official Cloudflare TEST keys (public, documented by Cloudflare:
  * https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
- * Used ONLY outside Vercel Production when no real keys are configured.
+ * Used ONLY outside deployed environments (APP_ENV) when no real keys are configured.
  * Sitekey "always passes (visible)" / secret "always passes".
  */
 export const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
@@ -29,7 +29,7 @@ export function isTurnstileTestSiteKey(siteKey: string): boolean {
 
 /**
  * Site key for the widget, resolved on the server (the /cotizar page is
- * static, so this runs at build time). Returns `null` in Vercel Production
+ * static, so this runs at build time). Returns `null` in a deployed env
  * when the real key is missing or a test key slipped in: the form then says
  * verification is unavailable instead of silently using a test key.
  */

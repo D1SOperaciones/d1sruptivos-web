@@ -14,8 +14,9 @@
  *  - otherwise an in-memory map with TTL (best effort: per server instance,
  *    lost on restart / cold start). If Redis errors, we fall back to memory
  *    for that request.
- * Second safety net: Resend idempotency keys (`quote-internal/<uuid>`, 24 h)
- * prevent duplicate emails even across instances.
+ * Second safety net (GHL API path): an open opportunity of the same contact
+ * created in the last 24 h is reused instead of creating another one
+ * (lib/quote/ghl-api.ts), even across instances.
  */
 import { getRedis } from "./redis";
 

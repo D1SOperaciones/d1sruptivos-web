@@ -9,7 +9,7 @@
  *  - `user_data`: IP, User-Agent, and the `_fbp` / `_fbc` cookies if present.
  *
  * Gates (nothing is sent unless ALL hold):
- *  1. the lead was really delivered (internal email or CRM) and the request
+ *  1. the lead was really delivered (GHL API, GHL webhook or backup email) and the request
  *     claimed its idempotency key (never on duplicate / replay responses);
  *  2. the visitor granted MARKETING consent (`d1s_consent` cookie, `m1`);
  *  3. `META_CAPI_ACCESS_TOKEN` and a valid `NEXT_PUBLIC_META_PIXEL_ID` exist.
@@ -259,13 +259,13 @@ export interface PrepareMetaLeadArgs {
   quote: Pick<QuoteRequest, "idempotencyKey" | "email" | "phone">;
   /** Result of `claimSubmission` for this request. */
   claim: ClaimResult;
-  /** True only if a real channel (internal email or CRM) took the lead. */
+  /** True only if a real channel (GHL API, webhook or backup email) took the lead. */
   delivered: boolean;
   /** Same IP as the rate limit (`getClientIp`). */
   ip: string;
   submittedAt: Date;
   eventSourceUrl: string;
-  /** Vercel Production: missing configuration is logged as an error. */
+  /** Deployed environment: missing configuration is logged as an error. */
   strict: boolean;
   env?: Env;
   transport?: MetaTransportOptions;

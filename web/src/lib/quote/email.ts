@@ -1,17 +1,30 @@
 /**
- * Transactional email for /cotizar via Resend. SERVER ONLY.
+ * Backup email to the team over SMTP (nodemailer). SERVER ONLY.
+ *
+ * Only sent when GoHighLevel did not take the lead (API and webhook failed,
+ * or neither is configured). The prospect confirmation is NOT sent from
+ * here anymore: the GHL workflow "Lead web" does it.
+ *
+ * Works with any SMTP server: Google Workspace (smtp.gmail.com, app
+ * password) today, or a Hostinger mailbox (smtp.hostinger.com) later.
  *
  * Header-injection hardening: the subject is built from normalized
- * single-line fields (no CR/LF) and clamped; Reply-To is the validated email
- * and is re-checked here. Resend receives JSON (not raw SMTP headers), which
- * is a second layer of protection.
+ * single-line fields, CR/LF and other control characters are stripped and
+ * the length is clamped; Reply-To is the validated prospect address and is
+ * re-checked here (no spaces, commas or angle brackets: exactly one address).
+ * nodemailer encodes headers itself (second layer). File and URL access are
+ * disabled on the transport (no attachment can read the server disk or SSRF).
  */
 import { render } from "@react-email/components";
-import { Resend } from "resend";
-import QuoteConfirmationEmail from "@/emails/QuoteConfirmationEmail";
+import nodemailer from "nodemailer";
 import QuoteInternalEmail from "@/emails/QuoteInternalEmail";
-import type { QuoteRequest } from "@/lib/quote-schema";
-import type { EmailConfig } from "./config";
+import type { SmtpConfig } from "./config";
+import type { QuoteLead } from "./ghl-api";
+
+export const SMTP_CONNECTION_TIMEOUT_MS = 5000;
+export const SMTP_SOCKET_TIMEOUT_MS = 8000;
+/** Ceiling for the whole send (connect + TLS + auth + DATA). */
+export const SMTP_SEND_DEADLINE_MS = 9000;
 
 const SAFE_ADDRESS = /^[^\s<>@",;]+@[^\s<>@",;]+\.[^\s<>@",;]+$/;
 
@@ -19,27 +32,6 @@ const SAFE_ADDRESS = /^[^\s<>@",;]+@[^\s<>@",;]+\.[^\s<>@",;]+$/;
 export function safeHeaderValue(value: string, max = 150): string {
   const clean = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
-}
-
-/** Letters (any script), combining marks, inner apostrophes / hyphens / dots. */
-const SAFE_FIRST_NAME = /^\p{L}[\p{L}\p{M}'’.-]*$/u;
-const FIRST_NAME_MAX = 24;
-
-/**
- * First name echoed in the prospect confirmation, or `null` to use a generic
- * greeting. Anti-relay: the confirmation goes to an address the visitor
- * typed, so anything that is not plainly a name (digits, "/", ":", "@",
- * "www", a dot followed by letters like "evil.com", over-long tokens) is
- * dropped. Otherwise an attacker could send "¡Gracias, bit.ly/premio!" from
- * our domain to any inbox.
- */
-export function firstNameOf(name: string): string | null {
-  const first = name.trim().split(/\s+/)[0] ?? "";
-  if (first.length === 0 || first.length > FIRST_NAME_MAX) return null;
-  if (!SAFE_FIRST_NAME.test(first)) return null;
-  // "J." is an initial; "evil.com" or "a.b" looks like a domain.
-  if (/\.\p{L}/u.test(first) || /^www/i.test(first)) return null;
-  return first;
 }
 
 function formatDate(date: Date): string {
@@ -50,21 +42,87 @@ function formatDate(date: Date): string {
   }).format(date);
 }
 
+/** Why the backup email is being sent (shown at the top of the email). */
+export type FallbackReason = "ghl_failed" | "ghl_not_configured";
+
+const NOTICES: Record<FallbackReason, string> = {
+  ghl_failed:
+    "Respaldo: GoHighLevel no recibió este lead (falló la API y/o el webhook). Cárgalo a mano en el CRM y avisa a quien administre el sitio.",
+  ghl_not_configured:
+    "Respaldo: GoHighLevel no está conectado al sitio, así que este lead NO está en el CRM. Cárgalo a mano.",
+};
+
+/** Minimal surface of a nodemailer transporter (injectable in tests). */
+export interface SmtpTransportLike {
+  sendMail(message: {
+    from: string;
+    to: string[];
+    replyTo: string;
+    subject: string;
+    html: string;
+    text: string;
+    headers: Record<string, string>;
+  }): Promise<{ messageId?: string }>;
+  close(): void;
+}
+
+export type SmtpTransportFactory = (config: SmtpConfig) => SmtpTransportLike;
+
+export const createSmtpTransport: SmtpTransportFactory = (config) =>
+  nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    requireTLS: config.requireTls,
+    auth: config.auth ?? undefined,
+    connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+    greetingTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+    socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
+    disableFileAccess: true,
+    disableUrlAccess: true,
+    tls: { minVersion: "TLSv1.2", servername: config.host },
+  });
+
 class EmailSendError extends Error {
-  constructor(kind: string, detail: string) {
-    super(`${kind}: ${detail}`);
+  constructor(detail: string) {
+    super(`backup email: ${detail}`);
     this.name = "EmailSendError";
   }
 }
 
-export async function sendInternalEmail(
-  config: EmailConfig,
-  quote: QuoteRequest,
-  submittedAt: Date,
-): Promise<string> {
-  if (!SAFE_ADDRESS.test(quote.email)) {
-    throw new EmailSendError("internal", "unsafe reply-to address");
-  }
+/** SMTP error description without addresses, credentials or server banners. */
+function describeSmtpError(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown error";
+  const { code, responseCode, command } = error as Error & {
+    code?: unknown;
+    responseCode?: unknown;
+    command?: unknown;
+  };
+  const parts = [
+    typeof code === "string" ? code : null,
+    typeof responseCode === "number" ? `SMTP ${responseCode}` : null,
+    typeof command === "string" ? command.split(" ")[0] : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" / ") : error.name;
+}
+
+export function fallbackNotice(reason: FallbackReason): string {
+  return NOTICES[reason];
+}
+
+/** Subject of the backup email: single line, no control characters, clamped. */
+export function buildFallbackSubject(lead: QuoteLead): string {
+  return safeHeaderValue(`[Respaldo] Nueva cotización: ${lead.quote.company} (${lead.quote.name})`);
+}
+
+export interface RenderedEmail {
+  html: string;
+  text: string;
+}
+
+/** React Email template -> HTML + plain text (all values escaped by React). */
+export async function renderInternalEmail(lead: QuoteLead, reason: FallbackReason): Promise<RenderedEmail> {
+  const { quote } = lead;
   const element = QuoteInternalEmail({
     name: quote.name,
     company: quote.company,
@@ -73,58 +131,66 @@ export async function sendInternalEmail(
     services: quote.services,
     budget: quote.budget,
     message: quote.message,
-    submittedAt: formatDate(submittedAt),
+    submittedAt: formatDate(lead.submittedAt),
     reference: quote.idempotencyKey,
+    notice: NOTICES[reason],
+    attribution: quote.attribution,
+    siteUrl: lead.siteUrl,
   });
   const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
-
-  const resend = new Resend(config.apiKey);
-  const { data, error } = await resend.emails.send(
-    {
-      from: config.from,
-      to: config.to,
-      replyTo: quote.email,
-      subject: safeHeaderValue(`Nueva cotización: ${quote.company} (${quote.name})`),
-      html,
-      text,
-      tags: [{ name: "type", value: "quote_internal" }],
-    },
-    { idempotencyKey: `quote-internal/${quote.idempotencyKey}` },
-  );
-  if (error || !data) {
-    throw new EmailSendError("internal", `${error?.name ?? "unknown"} (${error?.statusCode ?? "?"})`);
-  }
-  return data.id;
+  return { html, text };
 }
 
-export async function sendConfirmationEmail(
-  config: EmailConfig,
-  quote: QuoteRequest,
-): Promise<string> {
-  if (!SAFE_ADDRESS.test(quote.email)) {
-    throw new EmailSendError("confirmation", "unsafe recipient address");
-  }
-  const element = QuoteConfirmationEmail({
-    firstName: firstNameOf(quote.name),
-    services: quote.services,
-  });
-  const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
+export interface FallbackEmailOptions {
+  transportFactory?: SmtpTransportFactory;
+  deadlineMs?: number;
+  /**
+   * Test-only: replaces the React Email render (the Playwright runner
+   * compiles JSX for component testing, so React cannot render the template
+   * inside unit tests).
+   */
+  render?: (lead: QuoteLead, reason: FallbackReason) => Promise<RenderedEmail>;
+}
 
-  const resend = new Resend(config.apiKey);
-  const { data, error } = await resend.emails.send(
-    {
-      from: config.from,
-      to: [quote.email],
-      replyTo: config.to[0],
-      subject: "Recibimos tu solicitud de cotización · D1SRUPTIVOS",
-      html,
-      text,
-      tags: [{ name: "type", value: "quote_confirmation" }],
-    },
-    { idempotencyKey: `quote-confirmation/${quote.idempotencyKey}` },
-  );
-  if (error || !data) {
-    throw new EmailSendError("confirmation", `${error?.name ?? "unknown"} (${error?.statusCode ?? "?"})`);
+export async function sendFallbackEmail(
+  config: SmtpConfig,
+  lead: QuoteLead,
+  reason: FallbackReason,
+  options: FallbackEmailOptions = {},
+): Promise<string | null> {
+  const replyTo = lead.quote.email;
+  if (!SAFE_ADDRESS.test(replyTo) || replyTo.length > 254) {
+    throw new EmailSendError("unsafe reply-to address");
   }
-  return data.id;
+  const subject = buildFallbackSubject(lead);
+  const { html, text } = await (options.render ?? renderInternalEmail)(lead, reason);
+  const transport = (options.transportFactory ?? createSmtpTransport)(config);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new EmailSendError("deadline exceeded")),
+        options.deadlineMs ?? SMTP_SEND_DEADLINE_MS,
+      );
+    });
+    const info = await Promise.race([
+      transport.sendMail({
+        from: config.from,
+        to: config.to,
+        replyTo,
+        subject,
+        html,
+        text,
+        headers: { "X-D1S-Quote-Ref": lead.quote.idempotencyKey },
+      }),
+      deadline,
+    ]);
+    return typeof info.messageId === "string" ? info.messageId : null;
+  } catch (error) {
+    if (error instanceof EmailSendError) throw error;
+    throw new EmailSendError(describeSmtpError(error));
+  } finally {
+    if (timer) clearTimeout(timer);
+    transport.close();
+  }
 }
