@@ -75,6 +75,8 @@ export interface CaseStudy {
   extraImages?: string[];
   /** Alt text for each entry of `extraImages`, same order. */
   extraImageAlts?: string[];
+  /** Icon-only mark (no wordmark). When present, replaces the hero's full-logo panel with a grayscale corner watermark plus a blue corner glow ("isotipo degradado"). */
+  isotipo?: string;
   /** City/zone shown as a small badge under the headline. */
   location?: string;
   /** Year the client started working with the agency. */
@@ -107,9 +109,7 @@ export interface TeamMember {
   id: string;
   name: string;
   role: string;
-  bio: string;
   photo?: string;
-  social?: string;
   quote?: string;
 }
 
@@ -119,49 +119,37 @@ export const team: TeamMember[] = [
     id: "alejo",
     name: "Alejo [APELLIDO PENDIENTE]",
     role: "Google Ads",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Si te buscan, que te encuentren a ti primero.", // TODO(contenido): frase inventada, validar con el integrante
   },
   {
     id: "alex-cipagueta",
     name: "Alex Cipagueta",
     role: "Editor de video",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Donde otros ven clips sueltos, yo veo una historia.", // TODO(contenido): frase inventada, validar con el integrante
   },
   {
     id: "armando-aguirre",
     name: "Armando Aguirre",
     role: "CEO",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Una marca con rumbo no necesita suerte, necesita estrategia.", // TODO(contenido): frase inventada, validar con el integrante
   },
   {
     id: "jackeline-caceres",
     name: "Jackeline Cáceres",
     role: "Project Manager",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Cero caos, todo en orden y cada entrega a tiempo.", // TODO(contenido): frase inventada, validar con el integrante
   },
   {
     id: "miguel-marcano",
     name: "Miguel Marcano",
     role: "Editor de video",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Los primeros tres segundos lo deciden todo.", // TODO(contenido): frase inventada, validar con el integrante
   },
   {
     id: "nicolas-dubois",
     name: "Nicolás Dubois",
     role: "Marketing / Meta Ads (media buyer)",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Cada peso invertido debe volver con compañía.", // TODO(contenido): frase inventada, validar con el integrante
   },
 ];
 
@@ -177,6 +165,7 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Ramo de rosas rojas y rosadas de Sunflower Garden con un oso de peluche y una tarjeta de San Valentín",
     logo: "/clients/sunflower-garden/logo-full.svg",
+    isotipo: "/clients/sunflower-garden/isotipo.svg",
     brandColor: "#FFFFEE",
     location: "Guadalajara, Jalisco — ZMG",
     clientSince: 2021,
@@ -257,13 +246,46 @@ export const caseStudies: CaseStudy[] = [
     imageAlt: "Mujer sonriente sosteniendo un ramo de lilis y flores amarillas de Romero Flower Shop",
     logo: "/clients/romero-flower/logo-full.png",
     brandColor: "#64262C",
-    headline: "Del mostrador a la pantalla: Romero Flower Shop",
+    location: "Monterrey, Nuevo León",
+    clientSince: 2024,
+    website: "https://romeroflowershop.com/",
+    stats: [
+      {
+        value: "$30k → $700k MXN",
+        label: "facturación en fechas fuertes (punto de arranque vs. temporada alta)",
+      },
+      { value: "900 → 20k", label: "seguidores en redes sociales" },
+      { value: "4.6★", label: "calificación en Google, con 62 reseñas" },
+    ],
+    timeline: [
+      {
+        title: "Antes de D1SRUPTIVOS (2024)",
+        highlight: "Un negocio de temporadas, sostenido solo por referidos.",
+        body: "Romero Flower Shop es una florería de Monterrey con tienda en línea en Shopify y pedidos también por WhatsApp. Antes de trabajar con nosotros, sus ventas dependían casi por completo de recomendaciones de boca en boca y se concentraban en fechas como San Valentín, Día Amarillo y Día de la Madre, sin un sistema que generara ventas predecibles el resto del año.",
+      },
+      {
+        title: "El reto",
+        highlight: "Pasar de ventas por temporada a un crecimiento sostenido.",
+        body: "El reto era construir una presencia digital que no dependiera únicamente de la suerte de cada fecha comercial, empezando por algo tan concreto como anuncios que llegaran a las personas correctas en el momento correcto.",
+      },
+      {
+        title: "La estrategia (qué hicimos)",
+        highlight: "Empezamos con Meta Ads y fuimos escalando a website y branding.",
+        body: "Iniciamos un mes antes del Día de las Madres de 2024, trabajando exclusivamente sus anuncios en Meta. Conforme los resultados se consolidaron, fuimos escalando hacia su sitio web — hoy su tienda en línea en Shopify (romeroflowershop.com) — y hacia su identidad de marca.",
+      },
+      {
+        title: "El resultado hoy",
+        highlight: "De facturar $30 mil a $700 mil MXN en fechas fuertes.",
+        body: "Hoy Romero Flower Shop factura hasta $700 mil MXN en sus fechas comerciales más fuertes, partiendo de un punto de arranque de $30 mil MXN. Su comunidad en redes creció de 900 a 20 mil seguidores, y mantiene una calificación de 4.6 estrellas en Google con 62 reseñas, con un catálogo que va de los $290 a los $9,999 pesos y un ticket típico de $1,500 a $4,500 MXN.",
+      },
+    ],
+    headline: "De los referidos a una marca que vende todo el año: Romero Flower Shop",
     challenge:
-      "Romero Flower Shop dependía casi por completo de clientes de paso y recomendaciones de boca en boca. Sin catálogo digital ni redes activas, perdían pedidos frente a floristerías que ya vendían en línea.",
+      "Romero Flower Shop es una florería de Monterrey con tienda en línea en Shopify y pedidos por WhatsApp, con fechas fuertes como San Valentín, Día Amarillo y Día de la Madre. Antes de trabajar con nosotros, sus ventas dependían casi por completo de referidos y de esas temporadas, sin un sistema que generara ventas predecibles el resto del año.",
     approach:
-      "Construimos un sitio web con catálogo de producto navegable, organizamos su contenido para redes sociales y lanzamos campañas publicitarias enfocadas en fechas de alta demanda. También ordenamos su gestión de redes para mantener una comunicación constante con sus seguidores.",
+      "Empezamos un mes antes del Día de las Madres de 2024 trabajando únicamente sus anuncios en Meta. Conforme los resultados se consolidaron, fuimos escalando el trabajo hacia su sitio web y su identidad de marca, construyendo una presencia digital completa alrededor de su catálogo y sus fechas comerciales clave.",
     outcome:
-      "Ahora Romero Flower Shop recibe pedidos también desde su sitio y sus redes, con una imagen de marca reconocible en Guadalupe, Nuevo León y alrededores.",
+      "Hoy Romero Flower Shop factura hasta $700 mil MXN en sus fechas más fuertes, partiendo de un punto de arranque de $30 mil MXN, con una comunidad que creció de 900 a 20 mil seguidores y una calificación de 4.6 estrellas en Google con 62 reseñas.",
   },
   {
     slug: "mts-luxury-travels",
@@ -337,22 +359,32 @@ export const caseStudies: CaseStudy[] = [
   {
     slug: "comexi",
     client: "COMEXI",
-    industry: "Empaques flexibles",
+    industry: "Maquinaria para empaque flexible",
     description:
-      "Estrategia de contenido y materiales digitales para posicionamiento internacional.",
-    tags: ["Ps", "Ai"],
+      "Contenido B2B para Facebook y LinkedIn, enfocado en maquinaria industrial y posicionamiento tecnológico en México.",
+    tags: ["Ps", "Ai", "Meta"],
     image: "/clients/comexi/photo.jpg",
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Almacén con cajas de madera apiladas y un operador en un montacargas",
     logo: "/clients/comexi/logo-color.svg",
     brandColor: "#303030",
-    headline: "Contenido con alcance global para COMEXI",
+    location: "Monterrey, Nuevo León — COMEXI Latinoamericana",
+    clientSince: 2025,
+    website: "https://www.comexi.com/",
+    detailServices: [
+      "Contenido para Facebook y LinkedIn",
+      "Copywriting B2B industrial",
+      "Cobertura de ferias y eventos",
+      "Contenido institucional",
+      "Dirección de arte para identidad de marca",
+    ],
+    headline: "Contenido B2B para el posicionamiento tecnológico de COMEXI",
     challenge:
-      "COMEXI es una empresa consolidada en soluciones de empaques flexibles, pero su comunicación digital no reflejaba su posicionamiento como jugador internacional.",
+      "COMEXI es una empresa industrial fundada en 1954 en Girona, España, especializada en el diseño, fabricación y distribución de maquinaria y soluciones para la industria del envase flexible: impresión flexográfica, offset y digital, laminación y recubrimiento, corte y láser, automatización y manipulación de bobinas, además de servicio técnico, formación y soluciones digitales como Comexi Cloud. Su mercado es completamente B2B — fabricantes y convertidores de empaque flexible e impresores industriales — y su comunicación digital necesitaba reflejar ese posicionamiento tecnológico en México.",
     approach:
-      "Diseñamos una estrategia de contenido y materiales digitales orientados a públicos industriales globales, cuidando que cada pieza reforzara su experiencia y presencia en el mercado internacional.",
+      "Desde mediados de 2025 trabajamos con COMEXI Latinoamericana en contenido para Facebook y LinkedIn: copys sobre su maquinaria y soluciones, piezas visuales de instalaciones y equipo en operación, cobertura de ferias, eventos y colaboraciones con clientes, y contenido institucional y de servicio. Comunicamos productos como F1 Evolution y ML2, cuidando siempre respetar su identidad corporativa y evitar exponer información sensible de sus clientes en las fotografías industriales.",
     outcome:
-      "COMEXI cuenta ahora con materiales digitales alineados a su estatura como marca global dentro de su industria.",
+      "Hoy COMEXI Latinoamericana cuenta con un flujo constante de contenido B2B en Facebook y LinkedIn que comunica su maquinaria, sus instalaciones y su presencia en ferias y eventos, reforzando su posicionamiento tecnológico frente a fabricantes y convertidores de empaque flexible en México.",
   },
   {
     slug: "capital-ferretera",
@@ -365,6 +397,7 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Exhibidor de la tienda con pinzas, desarmadores, flexómetros y chalecos de seguridad",
     logo: "/clients/capital-ferretera/logo-full.svg",
+    isotipo: "/clients/capital-ferretera/isotipo.svg",
     logoForceWhite: true,
     brandColor: "#2D3245",
     brandLogoTreatment: "white",

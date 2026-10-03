@@ -3,17 +3,7 @@ import { services } from "@/lib/data";
 
 export default function Services() {
   return (
-    <section id="servicios" className="relative overflow-hidden bg-bg-dark px-6 py-24">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(40% 40% at 12% 8%, rgba(0,0,255,0.22) 0%, rgba(0,0,255,0) 70%)",
-        }}
-      />
-
+    <section id="servicios" className="relative px-6 pt-24 pb-12">
       <div className="relative mx-auto max-w-6xl">
         <Reveal>
           <h2 className="text-center font-heading text-4xl font-bold uppercase tracking-tight sm:text-5xl md:text-6xl">
