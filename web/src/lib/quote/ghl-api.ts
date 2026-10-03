@@ -23,7 +23,8 @@
  *  6. Add a note with the full request (POST /contacts/{id}/notes).
  *
  * Every request: short timeout, `redirect: "error"`, `cache: "no-store"`,
- * ONE retry only on 429 / 5xx with a short backoff. Errors carry the step and
+ * response bodies capped (GHL_MAX_RESPONSE_BYTES), ONE retry only on
+ * 429 / 5xx with a short backoff. Errors carry the step and
  * the HTTP status (plus a scrubbed, clamped provider message for 4xx); never
  * the token, never the request body.
  *
@@ -32,6 +33,7 @@
  */
 import { scrubText } from "@/lib/monitoring/sentry";
 import type { QuoteAttribution, QuoteRequest } from "@/lib/quote-schema";
+import { ResponseBodyError, readJsonWithLimit } from "./http";
 import { normalizePhoneForMeta } from "./meta-capi";
 
 /** Fixed host. Not configurable by env (tests inject a base URL by parameter). */
@@ -42,6 +44,14 @@ export const GHL_REQUEST_TIMEOUT_MS = 4000;
 /** Budget for the whole critical path (custom fields + upsert + search + create). */
 export const GHL_DEADLINE_MS = 8000;
 export const GHL_RETRY_BACKOFF_MS = 400;
+/**
+ * Largest response body read from GHL. The custom field list is the biggest
+ * one (tens of KB for a typical sub-account); anything beyond this is
+ * treated as a failure instead of being buffered in memory.
+ */
+export const GHL_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+/** Error bodies only feed a 120-character log detail. */
+const GHL_MAX_ERROR_BYTES = 16 * 1024;
 const MAX_RETRY_AFTER_MS = 1500;
 const CUSTOM_FIELDS_TTL_MS = 10 * 60 * 1000;
 const CUSTOM_FIELDS_FAILURE_TTL_MS = 60 * 1000;
@@ -326,9 +336,12 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** Provider message for 4xx, scrubbed of emails / phones and clamped. */
 async function safeDetail(res: Response): Promise<string | undefined> {
-  if (res.status >= 500) return undefined;
+  if (res.status >= 500) {
+    await res.body?.cancel().catch(() => {});
+    return undefined;
+  }
   try {
-    const data: unknown = await res.json();
+    const data: unknown = await readJsonWithLimit(res, GHL_MAX_ERROR_BYTES);
     if (!data || typeof data !== "object" || !("message" in data)) return undefined;
     const raw = (data as { message: unknown }).message;
     const text = Array.isArray(raw) ? raw.filter((m) => typeof m === "string").join("; ") : raw;
@@ -378,9 +391,15 @@ async function ghlRequest(config: GhlApiConfig, t: ResolvedTransport, spec: Requ
     }
     if (res.ok) {
       try {
-        return await res.json();
-      } catch {
-        throw new GhlApiError(spec.step, `invalid JSON (${res.status})`);
+        return await readJsonWithLimit(res, GHL_MAX_RESPONSE_BYTES);
+      } catch (error) {
+        // Not retried: the write may already have happened.
+        if (error instanceof ResponseBodyError) throw new GhlApiError(spec.step, `${error.reason} (${res.status})`);
+        const name = error instanceof Error ? error.name : "";
+        throw new GhlApiError(
+          spec.step,
+          name === "TimeoutError" || name === "AbortError" ? "timeout reading response" : `unreadable response (${res.status})`,
+        );
       }
     }
     const retryable = res.status === 429 || res.status >= 500;

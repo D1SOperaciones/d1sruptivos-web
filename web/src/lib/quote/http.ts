@@ -46,17 +46,26 @@ export function jsonError(
   return Response.json(body, { status, headers: { ...NO_STORE, ...extra?.headers } });
 }
 
-/**
- * Reads the request body as UTF-8 text, aborting as soon as it exceeds
- * `limit` bytes (does not trust Content-Length alone: chunked bodies are
- * counted while streaming). Returns `null` when too large.
- */
-export async function readBodyWithLimit(request: Request, limit: number): Promise<string | null> {
-  const declared = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > limit) return null;
-  if (!request.body) return "";
+/** Anything with a body stream and headers: `Request` or `Response`. */
+interface BodySource {
+  headers: Headers;
+  body: ReadableStream<Uint8Array> | null;
+}
 
-  const reader = request.body.getReader();
+/**
+ * Reads a request (or provider response) body as UTF-8 text, aborting as
+ * soon as it exceeds `limit` bytes (does not trust Content-Length alone:
+ * chunked bodies are counted while streaming). Returns `null` when too large.
+ */
+export async function readBodyWithLimit(source: BodySource, limit: number): Promise<string | null> {
+  const declared = Number(source.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > limit) {
+    await source.body?.cancel().catch(() => {});
+    return null;
+  }
+  if (!source.body) return "";
+
+  const reader = source.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -77,6 +86,29 @@ export async function readBodyWithLimit(request: Request, limit: number): Promis
   }
   // `fatal: true` rejects invalid UTF-8 instead of silently replacing it.
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+/** Thrown by `readJsonWithLimit`; `reason` is safe to log. */
+export class ResponseBodyError extends Error {
+  constructor(readonly reason: "too large" | "invalid JSON") {
+    super(`provider response ${reason}`);
+    this.name = "ResponseBodyError";
+  }
+}
+
+/**
+ * Parses a provider response as JSON without buffering more than `limit`
+ * bytes (a compromised or misbehaving upstream cannot exhaust memory).
+ * Network / timeout / invalid UTF-8 errors while reading propagate unchanged.
+ */
+export async function readJsonWithLimit(res: Response, limit: number): Promise<unknown> {
+  const text = await readBodyWithLimit(res, limit);
+  if (text === null) throw new ResponseBodyError("too large");
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ResponseBodyError("invalid JSON");
+  }
 }
 
 /**

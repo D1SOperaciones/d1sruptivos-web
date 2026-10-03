@@ -26,6 +26,7 @@
 import { createHash } from "node:crypto";
 import { CONSENT_COOKIE_NAME, hasMarketingConsent } from "@/lib/consent/consent";
 import type { QuoteRequest } from "@/lib/quote-schema";
+import { readJsonWithLimit } from "./http";
 import type { ClaimResult } from "./idempotency";
 import { describeError, logQuote } from "./log";
 
@@ -235,7 +236,7 @@ export async function sendMetaEvents(
   if (!res.ok) {
     let summary = "";
     try {
-      summary = graphErrorSummary(await res.json());
+      summary = graphErrorSummary(await readJsonWithLimit(res, 16 * 1024));
     } catch {
       // Non-JSON body: status only.
     }

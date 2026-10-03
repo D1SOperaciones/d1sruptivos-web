@@ -3,6 +3,7 @@
  * Docs: https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
  */
 import { QUOTE_TURNSTILE_ACTION } from "@/lib/quote-schema";
+import { readJsonWithLimit } from "./http";
 
 /** Widget `action`; the server rejects tokens issued for another action. */
 export const TURNSTILE_ACTION = QUOTE_TURNSTILE_ACTION;
@@ -49,6 +50,8 @@ export function resolveTurnstileSiteKey(strict: boolean): string | null {
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const TIMEOUT_MS = 5000;
+/** A siteverify answer is a few hundred bytes. */
+const MAX_RESPONSE_BYTES = 16 * 1024;
 
 export type TurnstileResult =
   | { ok: true }
@@ -125,9 +128,16 @@ export async function verifyTurnstile(
       body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
+      // The secret travels in the body: never follow a redirect elsewhere.
+      redirect: "error",
     });
-    if (!res.ok) return { ok: false, reason: "unavailable", codes: [`http_${res.status}`] };
-    data = (await res.json()) as SiteverifyResponse;
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return { ok: false, reason: "unavailable", codes: [`http_${res.status}`] };
+    }
+    const json = await readJsonWithLimit(res, MAX_RESPONSE_BYTES);
+    if (!json || typeof json !== "object") return { ok: false, reason: "unavailable", codes: ["bad_response"] };
+    data = json as SiteverifyResponse;
   } catch {
     return { ok: false, reason: "unavailable", codes: ["network_error"] };
   }
