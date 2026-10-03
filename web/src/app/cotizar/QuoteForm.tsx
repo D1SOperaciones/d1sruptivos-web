@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { budgetRanges, serviceOptions } from "@/lib/data";
 import TurnstileWidget from "./TurnstileWidget";
+import { captureFirstTouch, readAttribution } from "./attribution";
 import { track } from "@/lib/analytics/track";
 import {
   QUOTE_HONEYPOT_FIELD,
@@ -119,6 +120,8 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
   const mountedAtRef = useRef<number | null>(null);
   useEffect(() => {
     mountedAtRef.current = performance.now();
+    // No-op if the global AttributionTracker already stored the first touch.
+    captureFirstTouch();
   }, []);
 
   // a11y: after a failed validation, move focus to the first invalid field
@@ -212,6 +215,7 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
           turnstileToken,
           [QUOTE_HONEYPOT_FIELD]: honeypot,
           elapsedMs,
+          attribution: readAttribution(),
         }),
       });
 
@@ -271,7 +275,7 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
         </p>
         {simulated && (
           <p className="mt-4 text-xs text-white/60">
-            Modo de prueba: el servidor no tiene llaves configuradas y no se envió ningún correo.
+            Modo de prueba: el servidor no tiene canales configurados y la solicitud no se envió.
           </p>
         )}
       </div>
