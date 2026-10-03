@@ -118,12 +118,19 @@ Fuente de verdad: `web/.env.example` (ahí está el detalle de cada una). En hPa
 | `APP_ENV` | `production` | `staging` | build + runtime | no |
 | `NEXT_PUBLIC_APP_ENV` | **no la pongas** (se deriva de `APP_ENV`) | no | build | no |
 | `NEXT_PUBLIC_SITE_URL` | `https://www.d1sruptivos.com` | `https://staging.d1sruptivos.com` | build + runtime | no |
-| `RESEND_API_KEY` | la de Resend | la misma o vacía* | runtime | **sí** |
-| `QUOTE_FROM_EMAIL` | p. ej. `D1SRUPTIVOS <hola@send.d1sruptivos.com>` | igual* | runtime | no |
-| `QUOTE_TO_EMAIL` | buzón(es) del equipo | buzón de pruebas* | runtime | no |
-| `GHL_WEBHOOK_URL` | URL del webhook de GoHighLevel | vacía o un workflow de pruebas* | runtime | **sí** |
+| `GHL_PRIVATE_TOKEN` | token de la Private Integration de GHL | vacía u opcional* (crea contactos **reales**) | runtime | **sí** |
+| `GHL_LOCATION_ID` | ID de la sub-cuenta (va con el token) | igual que el token* | runtime | no |
+| `GHL_PIPELINE_ID` | ID del pipeline (va con el token) | igual que el token* | runtime | no |
+| `GHL_PIPELINE_STAGE_ID` | ID de la etapa "Nuevo lead web" (va con el token) | igual que el token* | runtime | no |
+| `GHL_WEBHOOK_URL` | URL del webhook "Lead web (webhook)" (plan B de la API) | vacía o un workflow de pruebas* | runtime | **sí** |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | servidor del correo de respaldo (Google: `smtp.gmail.com` / `465` / `true`; Hostinger: `smtp.hostinger.com` / `465` / `true`) | opcional* | runtime | no |
+| `SMTP_USER` | buzón que envía el respaldo (p. ej. `avisos@d1sruptivos.com`) | opcional* | runtime | no |
+| `SMTP_PASS` | contraseña de aplicación (Google) o del buzón (Hostinger) | opcional* | runtime | **sí** |
+| `QUOTE_FALLBACK_FROM` | el **mismo** buzón de `SMTP_USER`, p. ej. `D1SRUPTIVOS Web <avisos@d1sruptivos.com>` | igual* | runtime | no |
+| `QUOTE_TO_EMAIL` | buzón(es) del equipo que reciben el respaldo (separados por coma, máx. 10) | buzón de pruebas* | runtime | no |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | site key del widget | site key (widget con `staging.d1sruptivos.com`) | build | no |
 | `TURNSTILE_SECRET_KEY` | secret del widget | secret del widget | runtime | **sí** |
+| `TRUSTED_PROXY_HOPS` | `1` (solo proxy de Hostinger; `2` con la CDN de Hostinger), tras verificarlo (sección 10) | igual, verificado en staging | runtime | no |
 | `UPSTASH_REDIS_REST_URL` | URL de Upstash | opcional | runtime | no |
 | `UPSTASH_REDIS_REST_TOKEN` | token de Upstash | opcional | runtime | **sí** |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | `G-…` | **vacía** (no ensuciar GA) | build | no |
@@ -138,7 +145,7 @@ Fuente de verdad: `web/.env.example` (ahí está el detalle de cada una). En hPa
 | `CSP_REPORT_ONLY` | vacía | vacía (o `true` mientras se valida un origen nuevo) | build | no |
 | `SENTRY_DISABLE_SERVER` | **no la pongas** (solo pruebas) | no | runtime | no |
 
-\* **Ojo con staging y el formulario.** Al terminar la migración del backend de `/cotizar` (backend-forms), los entornos *deployed* (producción **y** staging) exigirán proveedores reales: si a staging le faltan, `/cotizar` responderá 503 en lugar de simular. Decide con backend-forms qué cuentas usa staging (p. ej. buzón y workflow de GHL de pruebas). Las variables definitivas de GoHighLevel pueden cambiar con ese trabajo: la lista vigente siempre es `web/.env.example`.
+\* **Ojo con staging y el formulario.** Los entornos *deployed* (producción **y** staging) exigen al menos **un** canal real (API de GHL, webhook de GHL o SMTP) y un `TURNSTILE_SECRET_KEY` real: si a staging le faltan, `/cotizar` responde 503 en lugar de simular. Un token de GHL en staging crea contactos y oportunidades **reales** y dispara el workflow de confirmación al prospecto; para staging conviene el webhook de un workflow de pruebas, o solo SMTP hacia un buzón de pruebas. Canales y comportamiento por entorno: `docs/cotizar-backend.md` (secciones 2 a 5). La lista vigente siempre es `web/.env.example`.
 
 **Guarda una copia** de las variables de cada entorno en el gestor de contraseñas del equipo: Hostinger no las incluye en sus respaldos.
 
