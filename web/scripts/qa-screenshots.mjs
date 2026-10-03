@@ -28,6 +28,8 @@ const ROUTES = [
   ["404", "/qa-ruta-inexistente"],
   ["sunflower-garden", "/portafolio/sunflower-garden"],
   ["comexi", "/portafolio/comexi"],
+  ["romero-flower", "/portafolio/romero-flower"],
+  ["capital-ferretera", "/portafolio/capital-ferretera"],
 ];
 const VIEWPORTS = [
   { width: 375, height: 812, isMobile: true, hasTouch: true },
