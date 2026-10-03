@@ -1,23 +1,67 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
-import { legacyRedirectRules } from "./src/lib/legacy-redirects";
+import { checkBuildEnv, formatEnvBanner } from "./src/lib/deploy-env";
+import { getExplicitAppEnv, isStaging } from "./src/lib/env";
+import { siteRedirectRules } from "./src/lib/host-redirects";
 import { securityHeaders } from "./src/lib/security-headers";
 
+// -----------------------------------------------------------------------------
+// Deployment environment guard (src/lib/deploy-env.ts, docs/deploy-hostinger.md)
+// -----------------------------------------------------------------------------
+// Only during `next build` (this file is also loaded by `next dev` / `next
+// start`). .env* files are already loaded at this point. Errors stop the
+// build, so a misconfigured deploy never replaces the version online.
+const isBuild = process.argv.includes("build");
+if (isBuild) {
+  const { errors, warnings } = checkBuildEnv(process.env);
+  if (warnings.length > 0) console.warn(formatEnvBanner("env:warning", warnings));
+  if (errors.length > 0) {
+    throw new Error(`\n${formatEnvBanner("env", errors)}\nBuild stopped (see docs/deploy-hostinger.md).`);
+  }
+}
+
+// NEXT_PUBLIC_APP_ENV is derived from APP_ENV so the browser bundle (Sentry
+// environment) and the server agree, and a server started without APP_ENV
+// still knows what it was built for. Only set when declared: an undeclared
+// build keeps resolving to "development".
+const declaredAppEnv = getExplicitAppEnv();
+
 const nextConfig: NextConfig = {
+  // Self-contained server in .next/standalone (Hostinger also forces this
+  // value before building). scripts/prepare-standalone.mjs (postbuild)
+  // copies public/ and .next/static next to server.js.
+  output: "standalone",
+  // The file tracer copies sharp's .node binding but not the libvips shared
+  // library next to it, so image optimization silently served the original
+  // files from .next/standalone. Ship sharp and its platform packages whole
+  // (only the platform installed by `npm ci` exists in node_modules/@img).
+  outputFileTracingIncludes: {
+    "/*": ["./node_modules/sharp/**/*", "./node_modules/@img/**/*"],
+  },
   // Do not advertise the framework (X-Powered-By: Next.js).
   poweredByHeader: false,
-  // Security headers on every route. Policy lives in src/lib/security-headers.ts.
+  ...(declaredAppEnv ? { env: { NEXT_PUBLIC_APP_ENV: declaredAppEnv } } : {}),
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders() }];
+    return [
+      // Security headers on every route. Policy lives in src/lib/security-headers.ts.
+      { source: "/:path*", headers: securityHeaders() },
+      // Staging must never be indexed, even if a link to it leaks
+      // (robots.txt already disallows crawling there).
+      ...(isStaging()
+        ? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }]
+        : []),
+    ];
   },
-  // 301 from the previous sites' URLs (docs/redirecciones-301.md).
+  // apex -> www (301, host-based) and the 301s from the previous sites
+  // (docs/redirecciones-301.md), combined to avoid chains: src/lib/host-redirects.ts.
   async redirects() {
-    return legacyRedirectRules();
+    return siteRedirectRules();
   },
   images: {
     // AVIF first (smallest), WebP as fallback; the optimizer picks the first
     // format the browser accepts. Originals in public/clients are already
-    // capped at 2400 px by scripts/optimize-images.mjs.
+    // capped at 2400 px by scripts/optimize-images.mjs. Encoding uses `sharp`
+    // (explicit dependency: required by self-hosted image optimization).
     formats: ["image/avif", "image/webp"],
   },
 };
@@ -25,8 +69,9 @@ const nextConfig: NextConfig = {
 // -----------------------------------------------------------------------------
 // Sentry (error monitoring). Guide: docs/monitoreo.md
 // -----------------------------------------------------------------------------
-// Source maps are generated and uploaded ONLY when the build runs in CI
-// (Vercel sets CI=1) with SENTRY_AUTH_TOKEN + SENTRY_ORG + SENTRY_PROJECT.
+// Source maps are generated and uploaded ONLY when the build runs with CI set
+// and SENTRY_AUTH_TOKEN + SENTRY_ORG + SENTRY_PROJECT (on Hostinger: add
+// CI=1 and the three variables in hPanel, see docs/deploy-hostinger.md).
 // Otherwise they are disabled entirely, so no `.map` file is ever public.
 // The token is read from the environment at build time and never reaches
 // the bundle.

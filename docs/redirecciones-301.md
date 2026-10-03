@@ -82,7 +82,7 @@ Si Armando prefiere 410, basta con quitar esas tres filas de `web/src/lib/legacy
 ### 2.3 Barra final, apex y número de saltos
 
 - **Barra final:** Next.js primero quita la barra con un 308 (`/contacto/` → `/contacto`) y luego aplica el 301 (`/contacto` → `/cotizar`): 2 saltos, ambos permanentes. Es el comportamiento estándar del sitio (`trailingSlash: false`); los links del sitio viejo no usaban barra final.
-- **Apex → www:** el sitio viejo vivía en `https://d1sruptivos.com`. Tras el lanzamiento, Vercel redirige el apex a `https://www.d1sruptivos.com` (configuración de dominio, `docs/dominio-dns.md`) y después aplica la tabla. Ejemplo: `https://d1sruptivos.com/contacto` → `https://www.d1sruptivos.com/contacto` → `https://www.d1sruptivos.com/cotizar`. Google sigue sin problema hasta 10 saltos. Recomendación: en Vercel, elegir **301** para el redirect del apex para que toda la cadena sea 301.
+- **Apex → www:** el sitio viejo vivía en `https://d1sruptivos.com`. La app redirige el apex por host (`web/src/lib/host-redirects.ts`, 301) y las URLs de la tabla van **en un solo salto** a su destino nuevo en www: `https://d1sruptivos.com/contacto` → `https://www.d1sruptivos.com/cotizar`. Cualquier otra ruta del apex va a la misma ruta en www. Con `http://` hay un salto previo a `https://` (Force HTTPS de Hostinger, `docs/dominio-dns.md`). Pruebas: `e2e/redirects.spec.ts` ("apex -> www").
 - **Mayúsculas:** `/Contacto`, `/TEAM` también redirigen. Única excepción conocida: `/casos-de-%C3%89xito` (É mayúscula codificada) no coincide; nunca se enlazó así.
 - **Header `Location`:** Next lo emite relativo (`location: /cotizar`), válido según RFC 9110.
 

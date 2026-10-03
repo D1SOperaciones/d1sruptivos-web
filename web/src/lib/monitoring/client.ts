@@ -8,6 +8,7 @@
  * Errors thrown before the SDK finishes loading are queued and sent once it
  * is ready, so early crashes are not lost.
  */
+import { getExplicitAppEnv } from "../env";
 import { baseSentryOptions, resolveSentryDsn, resolveSentryEnvironment } from "./sentry";
 
 type SentrySdk = typeof import("./sentry-sdk");
@@ -35,7 +36,9 @@ export function loadSentry(): Promise<SentrySdk | null> | null {
 
   loading = import("./sentry-sdk")
     .then((sdk) => {
-      sdk.init(baseSentryOptions(dsn, resolveSentryEnvironment(process.env.NEXT_PUBLIC_VERCEL_ENV)));
+      // NEXT_PUBLIC_APP_ENV is inlined at build time (next.config.ts derives
+      // it from APP_ENV); "local" when the build did not declare one.
+      sdk.init(baseSentryOptions(dsn, resolveSentryEnvironment(getExplicitAppEnv() ?? undefined)));
       loaded = sdk;
       return sdk;
     })

@@ -11,7 +11,9 @@
     "start": "next start",
     "lint": "eslint",
     "test:e2e": "playwright test",
-    "scan:placeholders": "node scripts/scan-placeholders.mjs"
+    "scan:placeholders": "node scripts/scan-placeholders.mjs",
+    "postbuild": "node scripts/prepare-standalone.mjs",
+    "start:standalone": "node .next/standalone/server.js"
   },
   "dependencies": {
     "@react-email/components": "^1.0.12",
@@ -22,6 +24,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "resend": "^6.31.0",
+    "sharp": "^0.35.5",
     "zod": "^4.6.5"
   },
   "devDependencies": {

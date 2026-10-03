@@ -34,9 +34,13 @@ export function resolveSentryDsn(value: string | undefined): string | null {
   return dsn && DSN_PATTERN.test(dsn) ? dsn : null;
 }
 
-/** `production` / `preview` / `development` on Vercel, `local` elsewhere. */
-export function resolveSentryEnvironment(vercelEnv: string | undefined): string {
-  const env = vercelEnv?.trim();
+/**
+ * Sentry `environment`: the declared app environment (`production` /
+ * `staging` / `development`, see src/lib/env.ts), or `local` when none was
+ * declared (local dev, E2E).
+ */
+export function resolveSentryEnvironment(appEnv: string | undefined): string {
+  const env = appEnv?.trim();
   return env ? env : "local";
 }
 

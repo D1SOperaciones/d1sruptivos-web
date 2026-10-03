@@ -1,0 +1,74 @@
+# CI: lint, production build and the full E2E suite (Playwright + Chrome).
+# Runs on every pull request (including Dependabot's) and on pushes to the
+# deploy branches. Deploys are NOT done here: Hostinger builds and publishes
+# main (production) and develop (staging) on its own from GitHub.
+# See docs/deploy-hostinger.md.
+#
+# No secrets are used: the build declares APP_ENV=development, so providers
+# run simulated and nothing reaches Resend, GoHighLevel, Meta or Sentry.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Lint, build and E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          # Same major as package.json "engines" and the Hostinger app.
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+        env:
+          # Declared test environment: keeps the deploy guard quiet and the
+          # build identical to a local one. Only for this step: unit-style
+          # specs set their own variables.
+          APP_ENV: development
+
+      - name: Chrome version
+        # ubuntu-latest ships Google Chrome stable, which Playwright uses via
+        # channel "chrome" (no `playwright install`).
+        run: google-chrome --version
+
+      - name: E2E (Playwright)
+        # playwright.config.ts builds again with the E2E-only public IDs and
+        # starts the standalone server (CI=1: 2 retries, 1 worker).
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 7
