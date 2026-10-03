@@ -8,11 +8,8 @@ import { captureFirstTouch } from "./attribution";
  * external referrer) on the FIRST page of the visit, into sessionStorage.
  * Renders nothing, sets no cookies, sends nothing by itself.
  *
- * Mount once in the root layout (owned by another agent; tech-lead adds it):
- *   import AttributionTracker from "@/app/cotizar/AttributionTracker";
- *   ...<AttributionTracker />  inside <body>
- * Without it, QuoteForm still captures on /cotizar itself (loses UTMs of a
- * landing page that is not /cotizar).
+ * Mounted once in the root layout (src/app/layout.tsx); QuoteForm also
+ * captures on /cotizar itself as a backup.
  */
 export default function AttributionTracker() {
   useEffect(() => {

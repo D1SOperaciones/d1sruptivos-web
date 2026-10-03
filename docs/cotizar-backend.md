@@ -284,7 +284,7 @@ Ningún secreto lleva `NEXT_PUBLIC_`. Comportamiento por entorno:
 | Honeypot | Campo `website` | Oculto; si llega con texto → 400 genérico. | — |
 | Tiempo mínimo | `elapsedMs` | < 3 s → 400 genérico (señal débil; el filtro fuerte es Turnstile). | — |
 | Rate limit | `lib/quote/rate-limit.ts` | 5 peticiones/hora por IP (hash SHA-256 truncado). 429 + `Retry-After`. | Sin Upstash: memoria por instancia + error en cada envío. Si Upstash falla: **abierto** + error. |
-| IP del cliente | `getClientIp` | Lee `X-Real-IP` / `X-Forwarded-For`. | **TODO(infra)**: confirmar qué encabezado garantiza el proxy de Hostinger; hasta entonces la IP es falsificable allí (Turnstile sigue siendo la barrera). |
+| IP del cliente | `getClientIp` | Ignora `X-Real-IP`; toma la entrada `TRUSTED_PROXY_HOPS` (1 por defecto) desde el final de `X-Forwarded-For`. | Verificar el valor en staging (`docs/deploy-hostinger.md`, sección 10). Turnstile sigue siendo la barrera principal. |
 | Correo de respaldo | `lib/quote/email.ts` | `Reply-To` revalidado (una sola dirección, sin espacios ni comas), asunto sin CR/LF ni caracteres de control (máx. 150), HTML escapado por React, sin acceso a archivos/URLs en nodemailer. Solo va al equipo, nunca al prospecto. | — |
 | Llamadas a GHL | `lib/quote/ghl-api.ts`, `crm.ts` | Timeout 4 s por llamada y 8 s para todo el camino crítico, `redirect: "error"`, un solo reintento solo en 429/5xx; los IDs de respuesta se validan antes de usarlos en rutas. | — |
 | Confirmación al prospecto | Workflow "Lead web" (GHL) | Máx. 1 por contacto cada 24 h (sección 3.6) y sin contenido del prospecto. | **Pendiente humano** (lo configura quien administre GHL). |
@@ -302,15 +302,7 @@ Eventos útiles: `lead delivered to GHL API`, `GHL API failed`, `GHL webhook fai
 ## 8. Atribución (UTMs, landing, referrer)
 
 - `web/src/app/cotizar/attribution.ts` guarda en **`sessionStorage`** (no cookies; se borra al cerrar la pestaña) el **primer contacto** de la sesión: `utm_source/medium/campaign/term/content`, `gclid`, `fbclid`, la **ruta** de la landing (sin query) y el referrer **externo** reducido a `origen + ruta` (sin query ni fragmento, que pueden llevar datos personales). Un referrer del propio sitio se descarta.
-- `web/src/app/cotizar/AttributionTracker.tsx` lo captura en la primera página que ve el visitante. **Hay que montarlo una vez en `web/src/app/layout.tsx`** (archivo de otro agente; lo agrega tech-lead):
-
-  ```tsx
-  import AttributionTracker from "@/app/cotizar/AttributionTracker";
-  // dentro de <body>:
-  <AttributionTracker />
-  ```
-
-  Sin esa línea funciona igual pero solo captura al llegar a `/cotizar` (se pierden las UTMs de una landing distinta, porque la navegación interna no conserva la query).
+- `web/src/app/cotizar/AttributionTracker.tsx` lo captura en la primera página que ve el visitante. Está montado una vez en `web/src/app/layout.tsx`, así que captura las UTMs aunque la persona entre por otra página (la navegación interna no conserva la query). `QuoteForm` también captura al montarse, como respaldo.
 - Solo se envía al servidor cuando el visitante manda el formulario. El servidor vuelve a limpiar todo (límites de longitud, caracteres permitidos) y un valor inválido se descarta sin rechazar el lead.
 - Legal: el aviso de privacidad debe mencionar que se guarda la fuente de la visita (UTMs, página de entrada y sitio de procedencia) junto con la solicitud. **Pendiente: abogado.**
 
