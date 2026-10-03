@@ -1,9 +1,11 @@
 /**
  * Single source of truth for the /cotizar form validation.
  *
- * Imported by BOTH the client (`QuoteForm.tsx`, instant feedback) and the
+ * Imported by BOTH the client (`QuoteForm.tsx`, instant feedback; loaded on
+ * demand with `import()` so Zod stays out of the initial JavaScript) and the
  * server (`app/api/quote/route.ts`, the real gate). Never import server-only
- * modules here: this file ships to the browser.
+ * modules here: this file ships to the browser. Do not import it statically
+ * from client code: use quote-common.ts for the Zod-free pieces.
  *
  * Normalization (applied before every check):
  *  - single-line fields: control characters (incl. CR/LF, which could inject
@@ -13,6 +15,20 @@
  */
 import { z } from "zod";
 import { budgetRanges, serviceOptions } from "@/lib/data";
+import { normalizeSingleLine, parseAttribution, QUOTE_HONEYPOT_FIELD } from "@/lib/quote-common";
+
+// Zod-free pieces (constants, normalization, first-touch attribution) live in
+// quote-common.ts so the browser can use them without downloading Zod.
+export {
+  ATTRIBUTION_LIMITS,
+  cleanReferrer,
+  normalizeSingleLine,
+  parseAttribution,
+  QUOTE_ATTRIBUTION_KEYS,
+  QUOTE_HONEYPOT_FIELD,
+  QUOTE_TURNSTILE_ACTION,
+  type QuoteAttribution,
+} from "@/lib/quote-common";
 
 // No `new Function` JIT: the CSP has no 'unsafe-eval', and Zod's eval probe
 // would log a CSP violation in the browser (docs/seguridad-headers.md).
@@ -33,20 +49,9 @@ export const QUOTE_MAX_BODY_BYTES = 16 * 1024;
 /** Submissions faster than this (since the form mounted) are rejected. */
 export const QUOTE_MIN_FILL_MS = 3000;
 
-/** Name of the honeypot field (looks like a plausible field to bots). */
-export const QUOTE_HONEYPOT_FIELD = "website";
-
-/** Turnstile widget `action`, checked again by the server. */
-export const QUOTE_TURNSTILE_ACTION = "quote";
-
-// Control chars: C0 range, DEL, C1 range, plus Unicode line/paragraph separators.
-const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
-// Same, but keeps "\n" (U+000A) for multi-line text.
+// Control chars except "\n" (U+000A), for multi-line text (single-line
+// normalization: normalizeSingleLine in quote-common.ts).
 const CONTROL_CHARS_EXCEPT_LF = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/g;
-
-export function normalizeSingleLine(value: string): string {
-  return value.replace(CONTROL_CHARS, " ").replace(/\s+/g, " ").trim();
-}
 
 export function normalizeMultiLine(value: string): string {
   return value
@@ -130,86 +135,7 @@ export type QuoteFieldsInput = z.input<typeof quoteFieldsSchema>;
 export type QuoteFields = z.output<typeof quoteFieldsSchema>;
 export type QuoteField = keyof QuoteFields;
 
-/** Max lengths for the optional first-touch attribution (characters). */
-export const ATTRIBUTION_LIMITS = {
-  utm: 150,
-  clickId: 255,
-  landingPage: 300,
-  referrer: 300,
-} as const;
-
-/** Single-line text, clamped. Anything else (or empty) becomes `undefined`. */
-function cleanText(value: unknown, max: number): string | undefined {
-  if (typeof value !== "string" || value.length > 4 * max) return undefined;
-  const clean = normalizeSingleLine(value);
-  return clean ? clean.slice(0, max) : undefined;
-}
-
-/** gclid / fbclid: URL-safe token characters only. */
-function cleanClickId(value: unknown): string | undefined {
-  const clean = cleanText(value, ATTRIBUTION_LIMITS.clickId);
-  return clean && /^[\w.-]+$/.test(clean) ? clean : undefined;
-}
-
-/** Same-site path only (no query, no fragment, no scheme / host). */
-function cleanLandingPage(value: unknown): string | undefined {
-  const clean = cleanText(value, ATTRIBUTION_LIMITS.landingPage);
-  return clean && /^\/(?!\/)[^\s?#\\]*$/.test(clean) ? clean : undefined;
-}
-
-/**
- * External referrer reduced to `origin + pathname`: query strings and
- * fragments can carry personal data (search terms, emails, tokens).
- */
-export function cleanReferrer(value: unknown): string | undefined {
-  if (typeof value !== "string" || value.length > 2048) return undefined;
-  try {
-    const url = new URL(value.trim());
-    if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    if (url.username || url.password) return undefined;
-    const reduced = `${url.origin}${url.pathname === "/" ? "" : url.pathname}`;
-    return reduced.length <= ATTRIBUTION_LIMITS.referrer ? reduced : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-const lenient = (fn: (value: unknown) => string | undefined) => z.unknown().transform(fn).optional();
-const utmField = lenient((v) => cleanText(v, ATTRIBUTION_LIMITS.utm));
-
-/**
- * First-touch attribution captured in the browser (sessionStorage, no
- * cookies; see app/cotizar/attribution.ts). Every field is optional and
- * LENIENT: a malformed value is dropped instead of rejecting the lead.
- * Unknown keys drop the whole object (the lead itself still goes through).
- */
-export const quoteAttributionSchema = z.strictObject({
-  utmSource: utmField,
-  utmMedium: utmField,
-  utmCampaign: utmField,
-  utmTerm: utmField,
-  utmContent: utmField,
-  gclid: lenient(cleanClickId),
-  fbclid: lenient(cleanClickId),
-  landingPage: lenient(cleanLandingPage),
-  referrer: lenient(cleanReferrer),
-});
-
-export type QuoteAttribution = Partial<Record<keyof z.output<typeof quoteAttributionSchema>, string>>;
-export const QUOTE_ATTRIBUTION_KEYS = Object.keys(quoteAttributionSchema.shape) as (keyof QuoteAttribution)[];
-
-/** Parses untrusted attribution; returns only the fields that survived (or `undefined`). */
-export function parseAttribution(value: unknown): QuoteAttribution | undefined {
-  if (value === undefined || value === null) return undefined;
-  const parsed = quoteAttributionSchema.safeParse(value);
-  if (!parsed.success) return undefined;
-  const out: QuoteAttribution = {};
-  for (const key of QUOTE_ATTRIBUTION_KEYS) {
-    const v = parsed.data[key];
-    if (v) out[key] = v;
-  }
-  return Object.keys(out).length > 0 ? out : undefined;
-}
+// First-touch attribution (cleaners + parseAttribution): quote-common.ts.
 
 /**
  * Full body of POST /api/quote: the visitor fields plus request metadata.

@@ -9,10 +9,11 @@
  *
  * Privacy: query strings other than the UTM / click-id parameters are never
  * read; the referrer loses its query and fragment; a same-site referrer is
- * dropped. The values go through the shared lenient schema (quote-schema.ts)
- * before being stored and again on the server.
+ * dropped. The values go through the shared lenient parser before being
+ * stored and again on the server (`parseAttribution` in quote-common.ts: no
+ * Zod, so the global AttributionTracker does not ship Zod to every page).
  */
-import { parseAttribution, type QuoteAttribution } from "@/lib/quote-schema";
+import { parseAttribution, type QuoteAttribution } from "@/lib/quote-common";
 
 export const FIRST_TOUCH_STORAGE_KEY = "d1s_first_touch";
 
