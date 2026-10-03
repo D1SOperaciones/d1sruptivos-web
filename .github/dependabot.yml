@@ -33,8 +33,8 @@ updates:
           - "minor"
           - "patch"
 
-  # No workflows exist yet; this starts working as soon as .github/workflows
-  # is added (CI, deploy checks).
+  # Keeps the actions used by .github/workflows (ci.yml, deploy-check.yml)
+  # up to date. Every Dependabot PR runs ci.yml (lint, build, E2E).
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
