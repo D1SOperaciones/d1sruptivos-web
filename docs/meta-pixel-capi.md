@@ -45,14 +45,14 @@ El CAPI **solo** se envía si el visitante dio consentimiento de **Marketing**. 
 
 ## Servidor: CAPI implementada (backend-forms)
 
-- **Código:** `web/src/lib/quote/meta-capi.ts` (`prepareMetaLead`, `buildMetaLeadEvent`, `sendMetaEvents`). Lo llama `web/src/app/api/quote/route.ts` en el paso 12, **después** de `completeSubmission` y dentro de `after()`:
+- **Código:** `web/src/lib/quote/meta-capi.ts` (`prepareMetaLead`, `buildMetaLeadEvent`, `sendMetaEvents`). Lo llama `web/src/lib/quote/handler.ts` (usado por `web/src/app/api/quote/route.ts`), **después** de `completeSubmission` y dentro de `after()`:
 
 ```ts
 const metaLead = prepareMetaLead({
-  request, quote, claim, delivered: emailOk || crmOk, ip, submittedAt,
+  request, quote, claim, delivered: outcome.delivered, ip, submittedAt,
   eventSourceUrl: `${SITE_URL}/cotizar`, strict: config.strict,
 });
-if (metaLead.send) after(metaLead.run);
+if (metaLead.send) schedule(metaLead.run); // schedule = after()
 ```
 
 - **Endpoint:** `POST https://graph.facebook.com/v26.0/<NEXT_PUBLIC_META_PIXEL_ID>/events` (constante `META_GRAPH_API_VERSION`; v26.0 es la versión vigente según el changelog de Meta, publicada el 2026-07-29). El host es fijo; solo los tests inyectan otra URL **por parámetro** (nunca por env). Para subir de versión: leer el [changelog](https://developers.facebook.com/docs/graph-api/changelog) y cambiar la constante.
@@ -82,11 +82,11 @@ Sin `custom_data` y **sin datos personales** por defecto. Si la IP es `unknown` 
 | Condición | Si no se cumple |
 | --- | --- |
 | La petición reclamó la clave (`claim === "claimed"`) | Respuestas `duplicate` / `409`: no se envía (una vez por clave). |
-| Un canal real recibió el lead (`emailOk \|\| crmOk`) | Modo *simulado* (dev sin Resend ni GHL) o `502`: no se envía. |
+| Un canal real recibió el lead (`outcome.delivered`: API de GHL, webhook de GHL o correo de respaldo SMTP) | Modo *simulado* (local sin ningún canal configurado) o `502`: no se envía. |
 | Cookie `d1s_consent` con `m1` (`hasMarketingConsent`) | No se envía nada ni se registra nada del visitante. |
-| `META_CAPI_ACCESS_TOKEN` y `NEXT_PUBLIC_META_PIXEL_ID` válidos | No se envía. Log `[quote] meta capi skipped: not configured` (`info` en local/Preview, `error` en Production). **No es 503**: la CAPI no es necesaria para capturar el lead. |
+| `META_CAPI_ACCESS_TOKEN` y `NEXT_PUBLIC_META_PIXEL_ID` válidos | No se envía. Log `[quote] meta capi skipped: not configured` (`info` en local, `error` en production/staging). **No es 503**: la CAPI no es necesaria para capturar el lead. |
 
-Errores (timeout, red, respuesta no 2xx, redirección) **nunca** afectan la respuesta: se registran como `[quote] meta capi failed` con la clave y, de la respuesta de Meta, solo el estado, el `type` y los códigos numéricos (el `message` de Meta puede repetir datos de entrada). El token nunca se registra. El tiempo de la CAPI cabe en `maxDuration = 30` (corre en paralelo con el correo de confirmación).
+Errores (timeout, red, respuesta no 2xx, redirección) **nunca** afectan la respuesta: se registran como `[quote] meta capi failed` con la clave y, de la respuesta de Meta, solo el estado, el `type` y los códigos numéricos (el `message` de Meta puede repetir datos de entrada). El token nunca se registra. La CAPI se agenda con `after()` y corre **después** de responder al visitante (cabe en `maxDuration = 40` de `web/src/app/api/quote/route.ts`).
 
 ### Datos personales hasheados (desactivado: requiere aprobación legal)
 
@@ -97,32 +97,32 @@ Errores (timeout, red, respuesta no 2xx, redirección) **nunca** afectan la resp
 | Variable | Alcance | Notas |
 | --- | --- | --- |
 | `NEXT_PUBLIC_META_PIXEL_ID` | pública (ya existe) | El mismo ID para Pixel y CAPI. No hay `META_PIXEL_ID` aparte. |
-| `META_CAPI_ACCESS_TOKEN` | **servidor, SECRETO** | Nunca con `NEXT_PUBLIC_`. Vercel → Production (y Preview si se quiere probar ahí). |
-| `META_TEST_EVENT_CODE` | servidor, opcional | `TEST` + letras/dígitos. Mientras exista, los eventos del servidor van **solo** a *Probar eventos* y no cuentan. En Production solo durante una verificación (se registra un aviso); después, borrarlo. |
+| `META_CAPI_ACCESS_TOKEN` | **servidor, SECRETO** | Nunca con `NEXT_PUBLIC_`. hPanel → app de producción → Environment variables (y la de staging si se quiere probar ahí). |
+| `META_TEST_EVENT_CODE` | servidor, opcional | `TEST` + letras/dígitos. Mientras exista, los eventos del servidor van **solo** a *Probar eventos* y no cuentan. En producción solo durante una verificación (se registra un aviso); después, borrarlo. |
 | `META_CAPI_SEND_HASHED_PII` | servidor, opcional | Apagado por defecto. Requiere aprobación legal. |
 
 ### Generar el token (Pendiente humano: Armando)
 
 1. Events Manager → el conjunto de datos "D1SRUPTIVOS Web" → **Configuración**.
 2. Sección **API de conversiones** → **Generar token de acceso** (Meta crea un usuario del sistema con permiso sobre el conjunto de datos).
-3. Copiar el token **una sola vez** y cargarlo directo en Vercel → Project → Settings → Environment Variables → `META_CAPI_ACCESS_TOKEN` (Production; marcar *Sensitive*). No pegarlo en chat, Trello ni commits.
-4. Redeploy. Si el token se filtra: revocarlo en Business Manager (Usuarios del sistema) y generar otro.
+3. Copiar el token **una sola vez** y cargarlo directo en Hostinger: hPanel → Websites → app de producción → **Environment variables** → `META_CAPI_ACCESS_TOKEN`. No pegarlo en chat, Trello ni commits.
+4. Guardar (hPanel redespliega solo). Si el token se filtra: revocarlo en Business Manager (Usuarios del sistema) y generar otro.
 
 ## Configuración en Meta (Pendiente humano: Armando)
 
-1. **Business Manager** (business.facebook.com) → Configuración del negocio → Orígenes de datos → **Conjuntos de datos / Píxeles** → Agregar → “D1SRUPTIVOS Web”. Copiar el **ID** → `NEXT_PUBLIC_META_PIXEL_ID` en Vercel (**Production**) y redeploy.
+1. **Business Manager** (business.facebook.com) → Configuración del negocio → Orígenes de datos → **Conjuntos de datos / Píxeles** → Agregar → “D1SRUPTIVOS Web”. Copiar el **ID** → `NEXT_PUBLIC_META_PIXEL_ID` en hPanel (app de **producción**; se lee al compilar, guardar redespliega).
 2. **Verificación de dominio:** Configuración del negocio → Seguridad de la marca → **Dominios** → Agregar `d1sruptivos.com` → método **registro TXT de DNS** (recomendado: no requiere código). Pasar el TXT a infra-devops para el DNS (ver `docs/dominio-dns.md`) y pulsar *Verificar*. Alternativa (si no hay acceso al DNS): etiqueta `<meta name="facebook-domain-verification">` → pedirla a analytics-tracking para agregarla vía `metadata.other`.
 3. En Events Manager → el conjunto de datos → **Configuración**: “Coincidencia avanzada automática” **desactivada** (no mandamos datos personales desde el navegador); “Uso de cookies propias” activado.
 4. Si Events Manager lo solicita, priorizar `Lead` en la configuración de eventos web del dominio verificado.
-5. Generar el token de **Conversions API** y entregarlo a backend-forms por un canal seguro (no por chat/Trello) para cargarlo en Vercel.
+5. Generar el token de **Conversions API** y entregarlo a backend-forms por un canal seguro (no por chat/Trello) para cargarlo en hPanel.
 
 ## Verificar con Test Events (Pendiente humano)
 
 1. Events Manager → el conjunto de datos → **Probar eventos** → “Confirmar los eventos de tu sitio web” → URL `https://www.d1sruptivos.com` → *Abrir sitio web*.
 2. En el sitio: **Aceptar todo** (o Configurar → Marketing). Debe aparecer **PageView**; navegar a otra página → otro PageView.
 3. Enviar una cotización de prueba en `/cotizar` → aparece **Lead** (Navegador).
-4. **CAPI:** copiar el código `TEST…` de *Probar eventos* a `META_TEST_EVENT_CODE` en Vercel y redeploy. Repetir la cotización con Marketing aceptado y con un canal real configurado (Resend o GHL; en modo simulado no se envía CAPI). El mismo Lead aparece como **Navegador** y como **Servidor**; al abrir el evento, Meta lo marca **Deduplicado** (mismo `event_id` = clave de idempotencia). En los logs de Vercel aparece `[quote] meta capi lead sent` con `test: true`. Si aparece `[quote] meta capi failed`, revisar el código (190 = token inválido o revocado; 100 = parámetro inválido).
-   - Al terminar: **borrar** `META_TEST_EVENT_CODE` y redeploy (con el código puesto, los eventos del servidor no cuentan en producción).
+4. **CAPI:** copiar el código `TEST…` de *Probar eventos* a `META_TEST_EVENT_CODE` en hPanel (guardar redespliega). Repetir la cotización con Marketing aceptado y con un canal real configurado (API o webhook de GHL, o SMTP de respaldo; en modo simulado no se envía CAPI). El mismo Lead aparece como **Navegador** y como **Servidor**; al abrir el evento, Meta lo marca **Deduplicado** (mismo `event_id` = clave de idempotencia). En hPanel → app → **Runtime Logs** aparece `[quote] meta capi lead sent` con `test: true`. Si aparece `[quote] meta capi failed`, revisar el código (190 = token inválido o revocado; 100 = parámetro inválido).
+   - Al terminar: **borrar** `META_TEST_EVENT_CODE` en hPanel y guardar (redespliega; con el código puesto, los eventos del servidor no cuentan en producción).
 5. Prueba negativa: ventana privada → “Solo necesarias” → en DevTools › Network filtrar `facebook` → ninguna petición; enviar cotización → ningún Lead en Test Events (ni del servidor, porque la cookie dice `m0`).
 6. La extensión *Meta Pixel Helper* también muestra los eventos y el `eventID`.
 
