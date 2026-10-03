@@ -93,13 +93,18 @@ export default async function CaseStudyPage({ params }: PageProps) {
               aria-hidden
               className="pointer-events-none absolute top-1/2 right-0 h-[320px] w-[320px] -translate-y-1/2 translate-x-[42%] opacity-20 grayscale sm:h-[420px] sm:w-[420px] lg:h-[520px] lg:w-[520px]"
             >
-              {/* Decorative watermark (alt=""): the client name is in the h1. */}
+              {/* Decorative watermark (alt=""): the client name is in the h1.
+                  It is the largest above-the-fold image on these pages (the
+                  LCP element in Lighthouse), so it loads eagerly; the SVGs
+                  are 1-3 KB. */}
               <Image
                 src={project.isotipo}
                 alt=""
                 fill
                 sizes="(max-width: 639px) 320px, (max-width: 1023px) 420px, 520px"
                 unoptimized
+                loading="eager"
+                fetchPriority="high"
                 className="object-contain"
               />
             </div>
