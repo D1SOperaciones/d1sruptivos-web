@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { LEGACY_REDIRECTS } from "../src/lib/legacy-redirects";
@@ -119,4 +120,53 @@ test("routes of the new site are not redirected", async ({ request }) => {
     const res = await request.get(path, { maxRedirects: 0 });
     expect(res.status(), path).toBe(200);
   }
+});
+
+/**
+ * Raw GET with a custom Host header (the browser-like clients do not let us
+ * fake it). Returns status and Location without following redirects.
+ */
+function getWithHost(baseURL: string, path: string, host: string): Promise<{ status: number; location?: string }> {
+  const { hostname, port } = new URL(baseURL);
+  return new Promise((resolve, reject) => {
+    const req = http.get({ hostname, port, path, headers: { host } }, (res) => {
+      res.resume();
+      resolve({ status: res.statusCode ?? 0, location: res.headers.location });
+    });
+    req.on("error", reject);
+  });
+}
+
+test.describe("apex -> www (host-based 301, src/lib/host-redirects.ts)", () => {
+  const WWW = "https://www.d1sruptivos.com";
+
+  test("any path on the apex keeps path and query on www", async ({ baseURL }) => {
+    for (const [path, expected] of [
+      // Next emits the bare origin for "/" (same URL for browsers and Google).
+      ["/", WWW],
+      ["/cotizar", `${WWW}/cotizar`],
+      ["/portafolio/sunflower-garden?utm_source=ig", `${WWW}/portafolio/sunflower-garden?utm_source=ig`],
+    ]) {
+      const res = await getWithHost(baseURL!, path, "d1sruptivos.com");
+      expect(res.status, path).toBe(301);
+      expect(res.location, path).toBe(expected);
+    }
+  });
+
+  test("legacy paths on the apex go to the new www URL in ONE hop", async ({ baseURL }) => {
+    for (const [source, destination] of Object.entries(EXPECTED)) {
+      const res = await getWithHost(baseURL!, encodeURI(source), "d1sruptivos.com");
+      expect(res.status, source).toBe(301);
+      expect(res.location, source).toBe(`${WWW}${destination}`);
+    }
+    const utm = await getWithHost(baseURL!, "/contacto?utm_source=old", "d1sruptivos.com");
+    expect(utm.location).toBe(`${WWW}/cotizar?utm_source=old`);
+  });
+
+  test("www and staging hosts are not redirected", async ({ baseURL }) => {
+    for (const host of ["www.d1sruptivos.com", "staging.d1sruptivos.com"]) {
+      const res = await getWithHost(baseURL!, "/", host);
+      expect(res.status, host).toBe(200);
+    }
+  });
 });

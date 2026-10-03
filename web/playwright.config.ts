@@ -53,7 +53,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run build && npm run start -- -p ${PORT}`,
+    // Same artifact as production: the standalone server (output:
+    // "standalone" + postbuild copy of public/ and .next/static). It reads
+    // the port from PORT (set below), not from `-p`.
+    command: "npm run build && npm run start:standalone",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
@@ -63,6 +66,15 @@ export default defineConfig({
     // opting in. Tests stub the vendor scripts with page.route: nothing ever
     // reaches Google or Meta. These override any value in .env.local.
     env: {
+      PORT: String(PORT),
+      // Bind every interface so `localhost` works whether it resolves to
+      // 127.0.0.1 or ::1 (and ignore a HOSTNAME exported by the shell).
+      HOSTNAME: "0.0.0.0",
+      // Declared local environment: robots.txt disallows, providers are
+      // simulated, and the build / runtime env guards stay quiet
+      // (src/lib/deploy-env.ts). Only for the server process: the unit-style
+      // specs set their own variables.
+      APP_ENV: "development",
       NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-E2ETEST000",
       NEXT_PUBLIC_META_PIXEL_ID: "100000000000001",
       // Fake Sentry DSN (browser only; see e2e/sentry-env.ts). The fixtures
