@@ -6,17 +6,7 @@ import { caseStudies } from "@/lib/data";
 
 export default function Portfolio() {
   return (
-    <section id="portafolio" className="relative overflow-hidden bg-bg-dark px-6 py-24">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(40% 40% at 88% 6%, rgba(0,0,255,0.22) 0%, rgba(0,0,255,0) 70%)",
-        }}
-      />
-
+    <section id="portafolio" className="relative px-6 pt-12 pb-24">
       <div className="relative mx-auto max-w-6xl">
         <Reveal>
           <h2 className="text-center font-heading text-4xl font-bold uppercase tracking-tight sm:text-5xl md:text-6xl">

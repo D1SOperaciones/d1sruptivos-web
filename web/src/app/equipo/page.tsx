@@ -52,14 +52,10 @@ export default function EquipoPage() {
                   <p className="mt-1 text-sm font-semibold text-primary-on-dark">
                     {member.role}
                   </p>
-                  <p className="mt-3 text-sm text-white/70">{member.bio}</p>
                   {member.quote && (
                     <p className="mt-3 text-sm italic text-white/50">
                       &ldquo;{member.quote}&rdquo;
                     </p>
-                  )}
-                  {member.social && (
-                    <p className="mt-3 text-xs text-white/60">{member.social}</p>
                   )}
                 </div>
               </div>

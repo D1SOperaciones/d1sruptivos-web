@@ -1,4 +1,12 @@
+import Image from "next/image";
 import Reveal from "./Reveal";
+
+const partners = [
+  { name: "Manychat Agency Partner", src: "/partners/manychat.png", width: 576, height: 255, className: "h-14 sm:h-16" },
+  { name: "Kommo Partner", src: "/partners/kommo.png", width: 405, height: 177, className: "h-14 sm:h-16" },
+  { name: "Meta", src: "/partners/meta.png", width: 600, height: 127, className: "h-8 sm:h-9" },
+  { name: "Shopify Partners", src: "/partners/shopify-partners.png", width: 600, height: 101, className: "h-8 sm:h-[38px]" },
+];
 
 const pillars = [
   {
@@ -61,6 +69,26 @@ export default function About() {
             </Reveal>
           ))}
         </div>
+
+        <Reveal delay={120}>
+          <div className="mt-20 text-center">
+            <p className="text-sm font-semibold tracking-widest text-[#1a1a1a]/50 uppercase">
+              Certificaciones
+            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-14 gap-y-8">
+              {partners.map((partner) => (
+                <Image
+                  key={partner.name}
+                  src={partner.src}
+                  alt={partner.name}
+                  width={partner.width}
+                  height={partner.height}
+                  className={`w-auto opacity-40 ${partner.className}`}
+                />
+              ))}
+            </div>
+          </div>
+        </Reveal>
       </div>
     </section>
   );

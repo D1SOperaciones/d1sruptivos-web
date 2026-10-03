@@ -3,7 +3,7 @@ import type { TimelineStage } from "@/lib/data";
 
 export default function CaseStudyTimeline({ stages }: { stages: TimelineStage[] }) {
   return (
-    <div className="relative mx-auto max-w-3xl">
+    <div className="relative">
       <div
         aria-hidden
         className="absolute top-2 bottom-2 left-[15px] w-px bg-[#1a1a1a]/15 sm:left-[19px]"
