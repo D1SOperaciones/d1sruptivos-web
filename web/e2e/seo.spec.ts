@@ -109,8 +109,8 @@ test.describe("SEO metadata", () => {
     expect(paths).not.toContain("/terminos");
   });
 
-  test("robots.txt blocks crawling outside Vercel production", async ({ request }) => {
-    // The E2E build runs without VERCEL_ENV=production.
+  test("robots.txt blocks crawling outside production", async ({ request }) => {
+    // The E2E build runs with APP_ENV=development (playwright.config.ts).
     const response = await request.get("/robots.txt");
     expect(response.status()).toBe(200);
     const body = await response.text();

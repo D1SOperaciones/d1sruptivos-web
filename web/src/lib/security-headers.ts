@@ -10,9 +10,11 @@
  * header cannot hash or nonce. Every other directive is strict.
  *
  * Evaluated when Next.js loads the config (build / `next start`), so the env
- * switches below apply per build. Keep this module free of imports: it is
- * loaded by next.config.ts, outside the app's path aliases.
+ * switches below apply per build. Only relative imports of import-free
+ * modules: it is loaded by next.config.ts, outside the app's path aliases.
  */
+
+import { resolveAppEnv } from "./env";
 
 export interface HeaderEntry {
   key: string;
@@ -55,7 +57,8 @@ const CLOUDFLARE_TURNSTILE = {
 } as const;
 
 /**
- * Vercel Toolbar / comments, injected only into Preview deployments.
+ * Vercel Toolbar / comments, injected only into Vercel Preview deployments
+ * (plan B hosting: never added on Hostinger, where VERCEL_ENV is unset).
  * Origins from https://vercel.com/docs/vercel-toolbar/managing-toolbar#using-a-content-security-policy
  */
 const VERCEL_PREVIEW = {
@@ -73,7 +76,8 @@ interface CspOptions {
   /** Vercel Preview: allow the Vercel Toolbar. */
   isVercelPreview: boolean;
   /**
-   * Served over HTTPS (any Vercel deployment). Adds
+   * Served over HTTPS (any deployed environment: production / staging on
+   * Hostinger, or a Vercel deployment). Adds
    * `upgrade-insecure-requests`, which would break plain-http localhost.
    */
   isHttps: boolean;
@@ -156,6 +160,10 @@ export const HSTS_VALUE = "max-age=63072000; includeSubDomains";
 
 export interface SecurityHeadersEnv {
   NODE_ENV?: string;
+  /** production | staging | development (src/lib/env.ts). */
+  APP_ENV?: string;
+  NEXT_PUBLIC_APP_ENV?: string;
+  /** Vercel system variables (plan B hosting). */
   VERCEL?: string;
   VERCEL_ENV?: string;
   /** "true" -> send the CSP as Content-Security-Policy-Report-Only. */
@@ -166,7 +174,7 @@ export function securityHeaders(env: SecurityHeadersEnv = process.env): HeaderEn
   const csp = buildContentSecurityPolicy({
     isDev: env.NODE_ENV === "development",
     isVercelPreview: env.VERCEL_ENV === "preview",
-    isHttps: env.VERCEL === "1",
+    isHttps: resolveAppEnv(env) !== "development" || env.VERCEL === "1",
   });
   const reportOnly = env.CSP_REPORT_ONLY === "true";
 

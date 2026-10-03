@@ -2,24 +2,30 @@
  * Single source of truth for the public site URL.
  *
  * Resolution order:
- *  1. `NEXT_PUBLIC_SITE_URL` (set in Vercel -> Production).
- *  2. Vercel Production (`VERCEL_ENV=production`) -> canonical production URL.
- *  3. Vercel Preview (`VERCEL_ENV=preview`) -> `https://${VERCEL_URL}`.
- *  4. Local / anything else -> `http://localhost:3000`.
+ *  1. `NEXT_PUBLIC_SITE_URL` (REQUIRED on deployed environments: set it in
+ *     hPanel for production and staging; see docs/deploy-hostinger.md).
+ *  2. Fallback by environment (`getAppEnv()`, src/lib/env.ts), logging an
+ *     error on deployed environments because the variable is missing:
+ *       production  -> https://www.d1sruptivos.com
+ *       staging     -> https://staging.d1sruptivos.com
+ *                      (Vercel Preview, plan B: https://$VERCEL_URL)
+ *       development -> http://localhost:3000
  *
  * Notes:
- *  - `VERCEL_ENV` and `VERCEL_URL` are server-only system variables. In client
- *    components only `NEXT_PUBLIC_SITE_URL` is inlined, so prefer importing
- *    this module from Server Components, metadata, route handlers, etc.
+ *  - The build fails before getting here when a deployed environment lacks
+ *    a valid `NEXT_PUBLIC_SITE_URL` (src/lib/deploy-env.ts); the fallbacks
+ *    keep a misconfigured RUNTIME pointing to the right host anyway.
+ *  - In client components only `NEXT_PUBLIC_*` values are inlined, so
+ *    prefer importing this module from Server Components, metadata, route
+ *    handlers, etc.
  *  - The value never has a trailing slash.
  */
+import { PRODUCTION_SITE_URL, STAGING_SITE_URL, LOCAL_SITE_URL } from "./domains";
+import { getAppEnv } from "./env";
 
-/** Canonical production origin (www is primary; apex redirects to it in Vercel). */
-export const PRODUCTION_SITE_URL = "https://www.d1sruptivos.com";
+export { PRODUCTION_SITE_URL };
 
-const LOCAL_SITE_URL = "http://localhost:3000";
-
-function normalizeUrl(value: string): string | null {
+export function normalizeSiteUrl(value: string): string | null {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
@@ -29,43 +35,49 @@ function normalizeUrl(value: string): string | null {
   }
 }
 
-function warn(message: string): void {
+function log(level: "warn" | "error", message: string): void {
   // Only on the server (build / SSR logs), never in the browser console.
   if (typeof window === "undefined") {
-    console.warn(`[site] ${message}`);
+    console[level](`[site] ${message}`);
   }
 }
 
 function resolveSiteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (explicit) {
-    const normalized = normalizeUrl(explicit);
+    const normalized = normalizeSiteUrl(explicit);
     if (normalized) return normalized;
-    warn(
+    log(
+      "warn",
       `NEXT_PUBLIC_SITE_URL="${explicit}" is not a valid http(s) URL; ignoring it and using the fallback.`,
     );
   }
 
-  const vercelEnv = process.env.VERCEL_ENV;
+  const appEnv = getAppEnv();
 
-  if (vercelEnv === "production") {
-    warn(
-      `NEXT_PUBLIC_SITE_URL is not set in Vercel Production; falling back to ${PRODUCTION_SITE_URL}. Set it in Project -> Settings -> Environment Variables.`,
+  if (appEnv === "production") {
+    log(
+      "error",
+      `NEXT_PUBLIC_SITE_URL is missing in production; falling back to ${PRODUCTION_SITE_URL}. Set it in hPanel -> Environment variables.`,
     );
     return PRODUCTION_SITE_URL;
   }
 
-  const vercelUrl = process.env.VERCEL_URL?.trim();
-  if (vercelEnv === "preview" && vercelUrl) {
-    return `https://${vercelUrl}`;
-  }
-
-  if (process.env.NODE_ENV === "production" && !vercelEnv) {
-    warn(
-      `NEXT_PUBLIC_SITE_URL is not set; using ${LOCAL_SITE_URL} for metadataBase and absolute URLs. Set it before deploying outside Vercel.`,
+  if (appEnv === "staging") {
+    // Vercel Preview (plan B, no APP_ENV): each preview has its own URL.
+    const vercelUrl = process.env.VERCEL_URL?.trim();
+    if (!process.env.APP_ENV && process.env.VERCEL_ENV === "preview" && vercelUrl) {
+      return `https://${vercelUrl}`;
+    }
+    log(
+      "error",
+      `NEXT_PUBLIC_SITE_URL is missing in staging; falling back to ${STAGING_SITE_URL}. Set it in hPanel -> Environment variables.`,
     );
+    return STAGING_SITE_URL;
   }
 
+  // Undeclared environment: next.config.ts (build) and instrumentation.ts
+  // (server start) already print one loud banner; no per-worker spam here.
   return LOCAL_SITE_URL;
 }
 

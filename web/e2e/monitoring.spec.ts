@@ -75,7 +75,8 @@ test.describe("Sentry in the browser (fake DSN)", () => {
     expect(url.searchParams.get("p")).toBe("1");
 
     const body = request.postData() ?? "";
-    expect(body).toContain('"environment":"local"');
+    // The E2E server declares APP_ENV=development (playwright.config.ts).
+    expect(body).toContain('"environment":"development"');
     expect(body).not.toContain("{{auto}}"); // no IP address inference
     expect(body).not.toContain("d1s_consent"); // no cookies
     expect(envelopes.some((e) => e.body.includes(CLIENT_ERROR))).toBe(true);
@@ -126,9 +127,9 @@ test.describe("Sentry helpers (unit)", () => {
     );
   });
 
-  test("environment comes from VERCEL_ENV, 'local' otherwise", () => {
+  test("environment is the declared app env, 'local' otherwise", () => {
     expect(resolveSentryEnvironment("production")).toBe("production");
-    expect(resolveSentryEnvironment("preview")).toBe("preview");
+    expect(resolveSentryEnvironment("staging")).toBe("staging");
     expect(resolveSentryEnvironment(undefined)).toBe("local");
     expect(resolveSentryEnvironment("")).toBe("local");
   });
