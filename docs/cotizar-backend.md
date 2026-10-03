@@ -162,9 +162,9 @@ Automation → Workflows → Create Workflow → Start from scratch. Nombre **"L
 
 1. **Trigger: Opportunity Created** (o "Pipeline Stage Changed"), filtros: Pipeline = el de ventas, Stage = **Nuevo lead web**. Así corre una vez por oportunidad nueva, venga de la API o del webhook (plan B). Una oportunidad reutilizada (doble envío en < 24 h) **no** lo dispara.
 2. **Settings del workflow**: Allow re-entry = **Sí** (un cliente que regresa días después debe recibir atención), pero con la protección anti-reenvío del paso 3.
-3. **Confirmación al prospecto con protección anti-reenvío** (obligatoria, ver "Para revisión de seguridad"):
+3. **Confirmación al prospecto con protección anti-reenvío** (obligatoria; los 7 controles exactos están en la sección 6.1 "Para revisión de seguridad"; recomendado: ponerla en un workflow propio "Confirmación cotización" con el mismo trigger, para poder apagarla sola):
    - If/Else: el contacto **tiene** la etiqueta `confirmacion-cotizar-24h` → no enviar (ir al paso 4).
-   - Si no: **Send Email** al contacto + **Add Tag** `confirmacion-cotizar-24h`.
+   - Si no: **Add Tag** `confirmacion-cotizar-24h` y **después** **Send Email** al contacto (la etiqueta primero).
    - Workflow aparte **"Quitar tag confirmación"**: trigger Contact Tag Added = `confirmacion-cotizar-24h` → **Wait** 24 horas → **Remove Tag** `confirmacion-cotizar-24h`.
    - Resultado: máximo **1 confirmación por contacto cada 24 h**, aunque alguien envíe el formulario muchas veces con el correo de otra persona.
    - Texto sugerido (borrador, no legal): asunto "Recibimos tu solicitud de cotización · D1SRUPTIVOS"; cuerpo: "¡Gracias! Recibimos tu solicitud. Te contactaremos en `[PENDIENTE: SLA de respuesta]` para platicar sobre tu proyecto." **Armando define el SLA.**
@@ -272,7 +272,8 @@ hPanel → Websites → (sitio) → **Node.js** (o "Environment variables" de la
 Ningún secreto lleva `NEXT_PUBLIC_`. Comportamiento por entorno:
 
 - **Production / staging** (`APP_ENV`): sin ningún canal o sin `TURNSTILE_SECRET_KEY` real → 503 + log `[quote] MISCONFIGURED` (solo nombres de variables). Sin SMTP → funciona, pero cada envío registra el error "SMTP backup not configured". Sin GHL → solo correo, con error en cada envío. Sin Upstash → límite en memoria y error en cada envío.
-- **Local** (sin `APP_ENV`): sin canales todo se simula (`simulated: true`, la UI muestra "Modo de prueba"); Turnstile usa las claves de prueba de Cloudflare.
+- **Local** (`next dev`, o `APP_ENV=development` explícito): sin canales todo se simula (`simulated: true`, la UI muestra "Modo de prueba"); Turnstile usa las claves de prueba de Cloudflare.
+- **Servidor compilado (`next start` / standalone) sin `APP_ENV`**, o con un `APP_ENV` de runtime que contradice al del build: **503** + `MISCONFIGURED ... APP_ENV (...)`. Nunca simula (`docs/deploy-hostinger.md`, sección 6).
 
 ---
 
@@ -284,10 +285,32 @@ Ningún secreto lleva `NEXT_PUBLIC_`. Comportamiento por entorno:
 | Honeypot | Campo `website` | Oculto; si llega con texto → 400 genérico. | — |
 | Tiempo mínimo | `elapsedMs` | < 3 s → 400 genérico (señal débil; el filtro fuerte es Turnstile). | — |
 | Rate limit | `lib/quote/rate-limit.ts` | 5 peticiones/hora por IP (hash SHA-256 truncado). 429 + `Retry-After`. | Sin Upstash: memoria por instancia + error en cada envío. Si Upstash falla: **abierto** + error. |
-| IP del cliente | `getClientIp` | Ignora `X-Real-IP`; toma la entrada `TRUSTED_PROXY_HOPS` (1 por defecto) desde el final de `X-Forwarded-For`. | Verificar el valor en staging (`docs/deploy-hostinger.md`, sección 10). Turnstile sigue siendo la barrera principal. |
+| IP del cliente | `getClientIp` | Ignora `X-Real-IP`; toma la entrada `TRUSTED_PROXY_HOPS` (1 a 5, 1 por defecto) desde el final de `X-Forwarded-For` y exige que sea una IP válida (si no: `unknown`, cupo compartido). IPv6 se limita por `/64`. La misma IP va al rate limit, a Turnstile y a Meta CAPI. | Verificar el valor en staging (`docs/deploy-hostinger.md`, sección 10). Turnstile sigue siendo la barrera principal. |
 | Correo de respaldo | `lib/quote/email.ts` | `Reply-To` revalidado (una sola dirección, sin espacios ni comas), asunto sin CR/LF ni caracteres de control (máx. 150), HTML escapado por React, sin acceso a archivos/URLs en nodemailer. Solo va al equipo, nunca al prospecto. | — |
-| Llamadas a GHL | `lib/quote/ghl-api.ts`, `crm.ts` | Timeout 4 s por llamada y 8 s para todo el camino crítico, `redirect: "error"`, un solo reintento solo en 429/5xx; los IDs de respuesta se validan antes de usarlos en rutas. | — |
+| Llamadas a GHL | `lib/quote/ghl-api.ts`, `crm.ts` | Timeout 4 s por llamada y 8 s para todo el camino crítico, `redirect: "error"`, un solo reintento solo en 429/5xx; los IDs de respuesta se validan antes de usarlos en rutas; respuestas leídas con tope de 2 MiB (16 KiB para errores). Turnstile y Meta CAPI también leen con tope y sin seguir redirecciones. | — |
 | Confirmación al prospecto | Workflow "Lead web" (GHL) | Máx. 1 por contacto cada 24 h (sección 3.6) y sin contenido del prospecto. | **Pendiente humano** (lo configura quien administre GHL). |
+
+### 6.1 Para revisión de seguridad: relay y email-bombing (controles en GHL)
+
+**El riesgo.** El formulario no verifica que el correo sea de quien lo escribe. Cada lead aceptado hace que GHL mande un correo **desde nuestro dominio** a esa dirección. Con el servidor ya no enviando nada al prospecto, el riesgo se trasladó al workflow de GHL:
+
+- **Email-bombing:** alguien manda el formulario muchas veces con el correo de una víctima.
+- **Relay de spam:** si el correo de confirmación incluye algo que escribió el visitante (nombre, empresa, mensaje), un atacante lo usa para mandar su texto o enlaces a terceros con nuestra reputación.
+- **Reputación del dominio:** quejas de spam contra el remitente afectan a **todo** el correo de `d1sruptivos.com` (SPF/DKIM/DMARC).
+
+Lo que ya frena el sitio (en código): Turnstile, 5 envíos/hora por IP (IPv6 por `/64`), honeypot, tiempo mínimo e idempotencia. Esto **no** frena un ataque distribuido (muchas IPs + resolución humana de Turnstile). Por eso estos controles en GHL son **obligatorios antes de publicar** el workflow (no se pueden implementar en el código del sitio):
+
+| # | Dónde (GHL) | Control exacto | Por qué |
+| --- | --- | --- | --- |
+| 1 | Workflow de confirmación → acción **Send Email** | Plantilla **estática**: asunto y cuerpo fijos, saludo genérico ("¡Gracias!"). **Ningún** merge field del contacto (`{{contact.*}}`, campos personalizados, `{{inboundWebhookRequest.*}}`). Sin enlaces salvo a `https://www.d1sruptivos.com`. | Sin contenido del atacante no hay relay: lo peor que recibe una víctima es un "gracias" nuestro. |
+| 2 | Misma acción | **From** = buzón del dominio verificado; **Reply-To** = buzón del equipo. Nunca el correo del contacto. | Evita que el correo parezca venir del prospecto o que las respuestas vayan a terceros. |
+| 3 | Workflow de confirmación, **primer paso tras el trigger** | If/Else: el contacto **tiene** la etiqueta `confirmacion-cotizar-24h` → **terminar**. Si no: **Add Tag** `confirmacion-cotizar-24h` **antes** de **Send Email** (no después). Workflow aparte "Quitar tag confirmación": Wait 24 h → Remove Tag. | Máximo 1 correo por dirección cada 24 h. Poner la etiqueta antes del envío reduce la ventana en que dos envíos casi simultáneos mandan dos correos. |
+| 4 | Estructura de workflows | La confirmación va en un workflow **propio** ("Confirmación cotización", trigger Opportunity Created en la etapa "Nuevo lead web"), separado del aviso interno, la tarea y el recordatorio. | **Interruptor de emergencia:** ante un ataque se pasa ese workflow a **Draft** y deja de salir correo hacia afuera, sin perder leads ni avisos internos. |
+| 5 | Settings → Email Services | Enviar desde un **subdominio dedicado** (p. ej. `envios.d1sruptivos.com`) con SPF/DKIM propios, no desde el dominio raíz que usa Google Workspace (`docs/correo-spf-dkim-dmarc.md`). | Si el subdominio se quema, el correo del equipo (`@d1sruptivos.com`) no se ve afectado. |
+| 6 | Workflow "Lead web (webhook)" (plan B) | Tratar `GHL_WEBHOOK_URL` como contraseña: solo en hPanel. Si se filtra, **borrar el trigger y crear uno nuevo** (URL nueva) y actualizar hPanel. | Quien tenga la URL crea contactos y dispara la confirmación **sin pasar** por Turnstile ni el rate limit del sitio. |
+| 7 | Monitoreo (responsable de GHL) | Revisar una vez por semana (y tras cualquier pico) Email Stats del remitente: rebotes y quejas. Umbral de acción: quejas > 0.1 % o un pico de oportunidades "Nuevo lead web" sin actividad real → aplicar el control 4 y avisar a quien administre el sitio. | Detectar el abuso antes de que lo detecten Gmail/Outlook. |
+
+**Riesgo relacionado (no es correo): sobrescritura de contactos existentes.** `POST /contacts/upsert` actualiza un contacto que ya exista con el mismo correo/teléfono: un visitante que escriba el correo de un cliente real puede cambiarle en el CRM el nombre, teléfono, empresa y campos personalizados. Mitigación operativa mientras no haya cambio de código: ventas **no** debe confiar en un teléfono o nombre recién cambiados de un contacto existente sin confirmarlo con el cliente (la nota de cada envío deja la referencia y el historial). Mitigación en código (decisión pendiente de `backend-forms` / Armando): para contactos existentes, no sobrescribir nombre/teléfono/empresa y dejar los datos nuevos solo en la nota.
 
 ---
 
@@ -335,7 +358,7 @@ Prueba local sin llaves (no envía nada):
 
 ```bash
 cd web
-npm run build && npm run start -- -p 3300
+APP_ENV=development npm run build && APP_ENV=development PORT=3300 npm run start:standalone
 curl -s -X POST http://localhost:3300/api/quote -H "Content-Type: application/json" \
   -d '{"name":"Prueba","company":"QA","email":"qa@example.com","phone":"+52 81 0000 0000","services":["Desarrollo web"],"budget":"","message":"Hola","idempotencyKey":"3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e","turnstileToken":"XXXX.DUMMY.TOKEN.XXXX","website":"","elapsedMs":9000,"attribution":{"utmSource":"prueba","landingPage":"/"}}'
 # -> {"ok":true,"simulated":true}
