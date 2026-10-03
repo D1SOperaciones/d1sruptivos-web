@@ -51,6 +51,28 @@ export default defineConfig({
         viewport: { width: 1280, height: 800 },
       },
     },
+    // Launch gate only (e2e/launch-gate.spec.ts): extra browsers / devices.
+    // Edge is the system install (`channel: "msedge"`). The phone projects
+    // are Chrome emulation (viewport + UA + touch): NOT real Safari/WebKit.
+    {
+      name: "edge-desktop",
+      testMatch: /launch-gate\.spec\.ts/,
+      use: {
+        ...devices["Desktop Edge"],
+        channel: "msedge",
+        viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: "android-emulated",
+      testMatch: /launch-gate\.spec\.ts/,
+      use: { ...devices["Pixel 7"], channel: "chrome" },
+    },
+    {
+      name: "iphone-emulated",
+      testMatch: /launch-gate\.spec\.ts/,
+      use: { ...devices["iPhone 13"], browserName: "chromium", channel: "chrome" },
+    },
   ],
   webServer: {
     // Same artifact as production: the standalone server (output:

@@ -13,7 +13,9 @@
     "test:e2e": "playwright test",
     "scan:placeholders": "node scripts/scan-placeholders.mjs",
     "postbuild": "node scripts/prepare-standalone.mjs",
-    "start:standalone": "node .next/standalone/server.js"
+    "start:standalone": "node .next/standalone/server.js",
+    "qa:links": "node scripts/check-links.mjs",
+    "qa:screenshots": "node scripts/qa-screenshots.mjs"
   },
   "dependencies": {
     "@react-email/components": "^1.0.12",
