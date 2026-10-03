@@ -81,7 +81,7 @@ manifest-src 'self'; media-src 'self';
 object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
 
-En Vercel (`VERCEL=1`) se agrega `upgrade-insecure-requests` (en localhost por http rompería los recursos). En Preview (`VERCEL_ENV=preview`) se agregan los orígenes de la Vercel Toolbar (`vercel.live`, `wss://ws-us3.pusher.com`, `vercel.com`, `assets.vercel.com`). En `next dev` se agrega `'unsafe-eval'` (lo exige React para depurar).
+En los entornos desplegados (`APP_ENV=production` o `staging` en Hostinger; en Vercel, `VERCEL=1`) se agrega `upgrade-insecure-requests` (en localhost por http rompería los recursos). Staging además envía `X-Robots-Tag: noindex, nofollow` en todas las rutas (`web/next.config.ts`). Solo en un Preview de Vercel (`VERCEL_ENV=preview`, plan B) se agregan los orígenes de la Vercel Toolbar (`vercel.live`, `wss://ws-us3.pusher.com`, `vercel.com`, `assets.vercel.com`). En `next dev` se agrega `'unsafe-eval'` (lo exige React para depurar).
 
 ### Orígenes por proveedor (verificados en el código)
 

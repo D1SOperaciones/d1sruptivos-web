@@ -1,13 +1,17 @@
-# Conectar `d1sruptivos.com` a Vercel (DNS en Namecheap + SSL)
+# Conectar `d1sruptivos.com` a Hostinger (DNS en Namecheap + SSL)
 
-Guía para Armando (dueño de la cuenta de Namecheap). Objetivo de la tarjeta:
+Guía para Armando (dueño de la cuenta de Namecheap y de Hostinger). Objetivo de la tarjeta:
 
-> El dominio carga con HTTPS, la otra variante redirige y no queda ningún dominio de ejemplo en el código (resuelto en `web/src/lib/site.ts`).
+> El dominio y `staging.` cargan con HTTPS desde Hostinger, la versión principal es **www** y el apex redirige con 301, sin tocar el correo.
 
 - **Dominio canónico:** `https://www.d1sruptivos.com` (con www).
-- **Apex** `d1sruptivos.com` → redirige permanente (308/301) a `https://www.d1sruptivos.com`.
-- **Cuándo:** el cambio de DNS (Parte C) se hace **el día del lanzamiento** (objetivo: 27 oct 2026), no antes. Las partes A y B se pueden hacer antes sin afectar el sitio actual.
-- **Requisito:** el proyecto ya debe estar desplegado en Vercel (`docs/deploy-vercel.md`).
+- **Apex** `d1sruptivos.com` → **301** a `https://www.d1sruptivos.com` (misma ruta y query). Lo hace el código (`web/src/lib/host-redirects.ts`); las URLs viejas del apex (p. ej. `/contacto`) van directo a su URL nueva en **un solo salto**.
+- **Staging:** `https://staging.d1sruptivos.com` (app de la rama `develop`).
+- **DNS:** se queda en **Namecheap** (BasicDNS). Solo se cambian los registros **web**. El correo es **Google Workspace**: los MX y TXT **no se tocan**.
+- **Cuándo:** la Parte C (cambio de DNS de `@` y `www`) se hace **el día del lanzamiento** (objetivo: 27 oct 2026). Las partes A y B, y el registro de `staging`, se pueden hacer antes sin afectar el sitio actual.
+- **Requisito:** las dos apps ya creadas en Hostinger (`docs/deploy-hostinger.md`).
+
+> Plan B (Vercel): la versión anterior de esta guía, con los registros de Vercel, está en el historial de Git de este archivo y en `docs/deploy-vercel.md`.
 
 ---
 
@@ -22,61 +26,64 @@ Registrador: **Namecheap**, DNS **BasicDNS** (nameservers `dns1.registrar-server
 | MX | `@` | `aspmx.l.google.com` (1), `alt1.aspmx.l.google.com` (5), `alt2.aspmx.l.google.com` (5), `aspmx2.googlemail.com` (10), `aspmx3.googlemail.com` (10) | 30 min | **NO TOCAR** (correo de Google Workspace) |
 | TXT | `@` | `anthropic-domain-verification-a8pc5x=...` | | **NO TOCAR** |
 | TXT | `@` | `anthropic-domain-verification-34pm09=...` | | **NO TOCAR** |
-| CAA | | (no hay) | | No hace falta crear (sin CAA, Let's Encrypt puede emitir) |
+| TXT | SPF / DMARC / DKIM | los de `docs/correo-spf-dkim-dmarc.md` | | **NO TOCAR** |
+| CAA | | (no hay) | | No hace falta crear |
 
 Hoy el sitio anterior ("Agency template") responde así: `https://d1sruptivos.com` → 200 y `https://www.d1sruptivos.com` → 301 al apex.
 
 > Antes de empezar, **toma una captura de pantalla** de Namecheap → Domain List → `d1sruptivos.com` → **Advanced DNS** completa. Es el respaldo para revertir.
 
-> **AVISO:** en ningún paso de esta guía se borran ni modifican los registros **MX** ni los **TXT** existentes (verificación de Anthropic, y más adelante SPF/DMARC de `docs/correo-spf-dkim-dmarc.md`). Si se borran los MX, **deja de llegar el correo** del equipo. En "Mail Settings" de Namecheap debe seguir seleccionado **Custom MX**.
+> **AVISO:** en ningún paso se borran ni modifican los registros **MX** ni los **TXT**. Si se borran los MX, **deja de llegar el correo** del equipo. En "Mail Settings" de Namecheap debe seguir seleccionado **Custom MX**. Por eso **no** se cambian los nameservers a Hostinger (su opción "recomendada"): moverían todo el DNS, incluido el correo.
 
 ---
 
-## Parte A. Agregar los dominios en Vercel (se puede hacer antes del lanzamiento)
+## Parte A. Obtener la IP de Hostinger (se puede hacer antes)
 
-1. Vercel → proyecto `d1sruptivos-web` → **Settings → Domains → Add Domain**.
-2. Escribe `www.d1sruptivos.com` → **Add**. Asígnalo al entorno **Production**.
-3. Agrega también `d1sruptivos.com` (Vercel suele sugerirlo solo al agregar el otro).
-4. Configura la redirección:
-   - En la tarjeta de `d1sruptivos.com` → **Edit** → **Redirect to** → `www.d1sruptivos.com` → código **308 Permanent Redirect** (o 301; ambos son permanentes y válidos para SEO) → **Save**.
-   - La tarjeta de `www.d1sruptivos.com` debe quedar **sin** redirección (es la principal).
-5. Ambas tarjetas mostrarán **"Invalid Configuration"** y los registros DNS que esperan. **Es normal** hasta que se haga la Parte C. El sitio actual sigue funcionando porque el DNS no ha cambiado.
-6. **Copia los valores exactos que muestra cada tarjeta** y anótalos aquí:
+1. hPanel → **Websites** → sitio `d1sruptivos.com` → **Dashboard**. Copia la **IP del hosting** (en el resumen del sitio, o en **Check guide** junto al aviso "Domain not connected" → opción *A record*).
+2. Haz lo mismo con el sitio `staging.d1sruptivos.com` (normalmente es la misma IP; usa la que muestre ese sitio).
+3. Anótalas aquí:
 
-   | Tarjeta | Tipo | Host en Namecheap | Valor que muestra Vercel |
-   | --- | --- | --- | --- |
-   | `d1sruptivos.com` | A | `@` | `[PENDIENTE: IP que muestra Vercel]` |
-   | `www.d1sruptivos.com` | CNAME | `www` | `[PENDIENTE: destino CNAME que muestra Vercel]` |
+   | Registro | Host en Namecheap | Valor |
+   | --- | --- | --- |
+   | A | `@` | `[PENDIENTE: IP de Hostinger del sitio d1sruptivos.com]` |
+   | A | `www` | `[la misma IP]` |
+   | A | `staging` | `[PENDIENTE: IP del sitio staging.d1sruptivos.com]` |
 
-   Valores **típicos** de Vercel, solo como referencia: A `76.76.21.21` (o uno específico como `216.198.79.1`) y CNAME `cname.vercel-dns.com` (o uno específico del proyecto con formato `xxxxxxxx.vercel-dns-0XX.com`). **Usa siempre los que muestre Vercel para este proyecto**: la verificación busca exactamente esos.
+   - Si hPanel muestra también una **IPv6**, agrega además registros **AAAA** con los mismos hosts. Si no la muestra, no crees AAAA.
+   - Hostinger documenta `www` como registro **A** (no CNAME). Usa A.
 
-7. Si Vercel pide además un registro **TXT `_vercel`** (pasa cuando el dominio estuvo ligado a otra cuenta de Vercel), créalo tal cual en Namecheap (Host `_vercel`, valor el que indique Vercel). No afecta al sitio actual y se puede hacer ya.
+## Parte B. Staging y TTL (1-2 días antes del lanzamiento, p. ej. 25 oct)
 
-## Parte B. Bajar el TTL (1-2 días antes del lanzamiento, p. ej. 25 oct)
+**Staging** no afecta al sitio actual, así que se conecta primero (sirve de ensayo):
 
-Para que el cambio se propague rápido y, si hay que revertir, también:
+1. Namecheap → **Domain List** → `d1sruptivos.com` → **Manage** → **Advanced DNS** → **Add New Record** → `A Record` → Host `staging` → Value: IP de staging → TTL **5 min** → palomita verde.
+2. Espera a que resuelva (sección "Verificación") y en hPanel → sitio `staging.d1sruptivos.com` → **Security → SSL** → **Install SSL** → espera *Active* → activa **Force HTTPS**.
+3. Comprueba: `node scripts/check-deploy.mjs staging https://staging.d1sruptivos.com` (desde `web/`).
 
-1. Namecheap → **Domain List** → `d1sruptivos.com` → **Manage** → pestaña **Advanced DNS**.
-2. En los registros **A `@`** y **CNAME `www`** (solo esos dos) → icono de lápiz → TTL **5 min** → palomita verde para guardar.
-3. Espera al menos 30 min (el TTL anterior) antes de la Parte C. Lo ideal es hacerlo el día anterior.
+**Bajar el TTL** de los registros que se cambiarán el día del lanzamiento:
+
+1. En los registros **A `@`** y **CNAME `www`** actuales (solo esos dos) → lápiz → TTL **5 min** → guardar.
+2. Espera al menos 30 min (el TTL anterior) antes de la Parte C. Lo ideal es hacerlo el día anterior.
 
 ## Parte C. Cambio de DNS (día del lanzamiento)
 
-Hazlo en un horario de poco tráfico, con Vercel abierto en otra pestaña.
+Hazlo en un horario de poco tráfico, con hPanel abierto en otra pestaña.
 
-1. Confirma que el último deploy de `main` en Vercel está **Ready** y se ve bien en `https://d1sruptivos-web.vercel.app`.
-2. Namecheap → **Advanced DNS** → sección **Host Records**:
-   1. **Borra** (icono de bote de basura) el registro `A Record | @ | 162.159.140.166`.
-   2. **Borra** el registro `CNAME Record | www | sites.ludicrous.cloud.`.
-   3. Revisa que **no** haya otros registros `A`/`AAAA`/`CNAME`/`URL Redirect` con host `@` o `www` (Namecheap a veces trae un "URL Redirect Record" o "parking"). Si hay, bórralos también. **No toques MX ni TXT.**
-   4. **Add New Record** → `A Record` → Host `@` → Value: la IP de la tabla de la Parte A → TTL **5 min** → guardar.
-   5. **Add New Record** → `CNAME Record` → Host `www` → Value: el destino CNAME de la Parte A → TTL **5 min** → guardar.
-      - En Namecheap el valor del CNAME puede escribirse con o sin punto final; Namecheap lo normaliza.
-3. Pulsa **Save All Changes** si aparece el botón.
-4. En Vercel → Settings → Domains, en unos minutos ambas tarjetas pasan a **"Valid Configuration"** (puedes pulsar **Refresh**). Justo después Vercel emite los certificados SSL (Let's Encrypt) para las dos variantes; tarda de segundos a unos minutos.
-   - Durante esos minutos alguien puede ver un aviso de certificado. Es esperado y se resuelve solo.
+1. Confirma que el último deploy de `main` en Hostinger está **Completed** (hPanel → sitio → **Deployments**) y que en Runtime Logs no hay errores `[env]`.
+2. Namecheap → **Advanced DNS** → **Host Records**:
+   1. **Borra** `A Record | @ | 162.159.140.166`.
+   2. **Borra** `CNAME Record | www | sites.ludicrous.cloud.`.
+   3. Revisa que **no** haya otros `A`/`AAAA`/`CNAME`/`URL Redirect` con host `@` o `www` (Namecheap a veces trae "URL Redirect Record" o "parking"). Si hay, bórralos. **No toques MX ni TXT.**
+   4. **Add New Record** → `A Record` → Host `@` → IP de Hostinger → TTL **5 min**.
+   5. **Add New Record** → `A Record` → Host `www` → la misma IP → TTL **5 min**.
+   6. (Solo si hPanel dio IPv6) `AAAA Record` para `@` y `www`.
+3. **Save All Changes** si aparece el botón.
+4. En hPanel → **Domains** el estado pasa a verde cuando el DNS propaga (minutos con TTL de 5 min).
+5. **SSL:** hPanel → sitio `d1sruptivos.com` → **Security → SSL** → **Install SSL** (cubre `d1sruptivos.com` y `www`). Espera *Active* (unos minutos). Si falla, es que el DNS aún no propaga: espera y reintenta.
+6. **Force HTTPS:** en el mismo panel, activa **Force HTTPS**. Resultado: `http://` → `https://` (Hostinger) y apex → www (la app). `http://d1sruptivos.com` cuesta 2 saltos (https, luego www); es normal y Google lo sigue sin problema.
+   - Entre el cambio de DNS y el SSL activo alguien puede ver un aviso de certificado. Es esperado y dura minutos.
 
-## Parte D. Verificación
+## Verificación
 
 ### 1. DNS
 
@@ -84,7 +91,8 @@ Windows (PowerShell o CMD):
 
 ```powershell
 nslookup -type=A d1sruptivos.com 8.8.8.8
-nslookup -type=CNAME www.d1sruptivos.com 8.8.8.8
+nslookup -type=A www.d1sruptivos.com 8.8.8.8
+nslookup -type=A staging.d1sruptivos.com 8.8.8.8
 nslookup -type=MX d1sruptivos.com 8.8.8.8
 ```
 
@@ -92,58 +100,74 @@ macOS / Linux:
 
 ```bash
 dig +short A d1sruptivos.com @8.8.8.8
-dig +short CNAME www.d1sruptivos.com @8.8.8.8
+dig +short A www.d1sruptivos.com @8.8.8.8
+dig +short A staging.d1sruptivos.com @8.8.8.8
 dig +short MX d1sruptivos.com @8.8.8.8
 ```
 
-Esperado:
+Esperado: las tres A = IP(s) de Hostinger de la Parte A; MX = los 5 de Google, **iguales que antes**. Propagación global: <https://dnschecker.org>. También MXToolbox (<https://mxtoolbox.com/SuperTool.aspx>, "MX Lookup") para el correo.
 
-- A de `d1sruptivos.com` = la IP de Vercel de la Parte A (ya no `162.159.140.166`).
-- CNAME de `www` = el destino de Vercel (ya no `sites.ludicrous.cloud`).
-- MX = los 5 de Google, **iguales que antes**.
-
-Propagación global: <https://dnschecker.org> (consulta `A d1sruptivos.com` y `CNAME www.d1sruptivos.com`).
-
-### 2. HTTPS y redirección
+### 2. HTTPS y redirecciones
 
 ```bash
 curl -I https://www.d1sruptivos.com
-# Esperado: HTTP/2 200  y  server: Vercel
+# HTTP 200, con strict-transport-security y content-security-policy
 
-curl -I https://d1sruptivos.com
-# Esperado: HTTP/2 308 (o 301)  y  location: https://www.d1sruptivos.com/
+curl -I https://d1sruptivos.com/contacto?utm_source=prueba
+# 301  location: https://www.d1sruptivos.com/cotizar?utm_source=prueba
 
-curl -I http://d1sruptivos.com
 curl -I http://www.d1sruptivos.com
-# Esperado: redirección a https (308) y luego a www
+# 301 a https://www.d1sruptivos.com/
+
+curl -s https://www.d1sruptivos.com/robots.txt
+# Allow: /  y  Sitemap: https://www.d1sruptivos.com/sitemap.xml
+
+curl -I https://staging.d1sruptivos.com
+# 200 y x-robots-tag: noindex, nofollow
 ```
 
-En el navegador: abre `https://www.d1sruptivos.com` y `https://d1sruptivos.com`, clic en el candado → **El certificado es válido**, emitido para el dominio correspondiente. También puedes usar <https://www.ssllabs.com/ssltest/> con `www.d1sruptivos.com` (esperado: nota A).
+O todo junto: `node scripts/check-deploy.mjs production https://www.d1sruptivos.com` (desde `web/`).
 
-### 3. Sitio y metadatos
+En el navegador: candado → **El certificado es válido** para `www.d1sruptivos.com`, `d1sruptivos.com` y `staging.d1sruptivos.com`. SSL Labs: <https://www.ssllabs.com/ssltest/> (esperado: A).
 
-- Ver código fuente de la Home → `og:url` = `https://www.d1sruptivos.com`.
-- Envía un correo de prueba desde y hacia una cuenta `@d1sruptivos.com`: debe seguir funcionando igual (confirma que no se tocaron los MX).
+### 3. Sitio y correo
+
+- Ver código fuente de la Home → `og:url` y `canonical` = `https://www.d1sruptivos.com`.
+- Envía un correo de prueba desde y hacia una cuenta `@d1sruptivos.com`: debe funcionar igual (confirma que no se tocaron los MX).
+- Activa el deploy check automático (`docs/deploy-hostinger.md`, paso 7).
 
 ### 4. Subir TTL (24-48 h después, cuando todo esté estable)
 
-En Namecheap, cambia el TTL de los nuevos A `@` y CNAME `www` a **Automatic** (30 min).
+En Namecheap, cambia el TTL de los A `@`, `www` y `staging` a **Automatic** (30 min).
 
 ---
 
 ## Cómo revertir (si algo sale mal)
 
 1. Namecheap → Advanced DNS:
-   - Borra el A `@` de Vercel y el CNAME `www` de Vercel.
+   - Borra los A `@` y `www` de Hostinger.
    - Vuelve a crear: `A Record | @ | 162.159.140.166 | 5 min` y `CNAME Record | www | sites.ludicrous.cloud. | 5 min`.
+   - `staging` puede quedarse (no afecta al sitio anterior).
 2. Con TTL de 5 min, la mayoría de los visitantes vuelve a ver el sitio anterior en 5-30 min.
-3. En Vercel no hay que borrar nada; los dominios quedarán en "Invalid Configuration" hasta el siguiente intento.
-4. Si el problema es del código y no del DNS, no hace falta revertir el DNS: usa **Instant Rollback** en Vercel (`docs/deploy-vercel.md`, sección 6).
+3. En Hostinger no hay que borrar nada.
+4. Si el problema es del código y no del DNS, **no** reviertas el DNS: usa el rollback de código (`README.md` → Rollback).
 
 > El sitio anterior ("Agency template" en `sites.ludicrous.cloud`) debe **seguir activo** hasta que el nuevo esté estable, para que el plan de reversa funcione. No canceles ese servicio el mismo día.
 
+---
+
+## Opcional: Cloudflare delante (no implementado)
+
+Se puede poner Cloudflare (plan Free) como DNS + proxy para tener WAF, caché en el borde y protección DDoS. **No es necesario para lanzar** y añade otra pieza. Si se decide:
+
+1. Crear la zona en Cloudflare, revisar que importe **todos** los registros (MX y TXT incluidos) y cambiar los nameservers en Namecheap a los de Cloudflare (esto sí mueve todo el DNS: revisar el correo con cuidado).
+2. Registros A `@`, `www`, `staging` → IP de Hostinger, **proxied** (nube naranja). MX y TXT: solo DNS (nube gris).
+3. SSL/TLS → modo **Full (strict)** (Hostinger ya tiene certificado válido). Nunca "Flexible": crea bucles de redirección con Force HTTPS.
+4. La IP real del visitante llega en `CF-Connecting-IP`; el rate limit de `/cotizar` tendría que leer esa cabecera (y solo si la petición viene de rangos de Cloudflare). Ver `docs/deploy-hostinger.md`, sección 10.
+5. Turnstile ya es de Cloudflare; no cambia nada.
+
 ## Notas
 
-- **Redirecciones 301 de URLs viejas:** el sitio anterior existe. Si tenía páginas con tráfico o indexadas en Google (p. ej. `/services`, `/contact`), hay que mapearlas a las nuevas en `web/next.config.ts`. Es otra tarjeta; **Pendiente humano:** confirmar la lista de URLs del sitio anterior (Google Search Console → Páginas, o un export del sitio actual).
-- **`NEXT_PUBLIC_SITE_URL`:** en Vercel → Production debe valer `https://www.d1sruptivos.com` (sin `/` final). Si falta, el código usa ese mismo valor como respaldo en producción y deja un aviso en los logs de build.
-- **No migrar los nameservers a Vercel.** Mantener BasicDNS de Namecheap evita mover también los registros de correo. Solo se cambian los dos registros web.
+- **`NEXT_PUBLIC_SITE_URL`:** en hPanel, producción = `https://www.d1sruptivos.com` y staging = `https://staging.d1sruptivos.com` (sin `/` final). Son obligatorias: sin ellas el build falla a propósito (`docs/deploy-hostinger.md`, sección 6).
+- **Redirecciones 301 de URLs viejas:** tabla en `docs/redirecciones-301.md`; funcionan en apex y www.
+- **HSTS `preload`:** no está activado; ver `docs/seguridad-headers.md`.

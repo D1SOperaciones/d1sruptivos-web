@@ -1,4 +1,6 @@
-# Deploy a producción en Vercel (Git + Vercel + variables de entorno)
+# Plan B: deploy en Vercel (Git + Vercel + variables de entorno)
+
+> **PLAN B. El hosting decidido es Hostinger (Node.js):** [`docs/deploy-hostinger.md`](deploy-hostinger.md). Esta guía se conserva por si hubiera que mover el sitio a Vercel. El código sigue siendo compatible: si no hay `APP_ENV`, usa `VERCEL_ENV` (`production` → producción, `preview` → staging). `output: "standalone"` y el paso `postbuild` no hacen falta en Vercel, pero tampoco deberían estorbar (verificar en el primer deploy si se activa este plan). Lo más limpio es declarar igualmente `APP_ENV` en cada entorno de Vercel. Si se usa, revisar también la sección de dominio, que ahora describe Hostinger (`docs/dominio-dns.md`; la versión para Vercel está en el historial de Git de ese archivo).
 
 Guía para quien tenga la cuenta de Vercel (Armando). Objetivo de la tarjeta:
 

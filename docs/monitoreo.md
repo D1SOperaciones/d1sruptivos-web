@@ -25,7 +25,7 @@ Tiempo estimado: 30-40 minutos.
   - Cada nombre de evento es **un issue** en Sentry (fingerprint `["quote", <evento>]`), con tags `area=quote`, `quote.event` y `quote.key` (la referencia UUID de la solicitud, la misma que aparece en los logs de Vercel y en el correo interno).
 - **Túnel** `/monitoring`: el navegador no habla con `sentry.io`, envía a `https://www.d1sruptivos.com/monitoring?o=…&p=…` y Next.js reenvía al ingest de Sentry. Así no lo bloquean los adblockers y la CSP solo necesita `connect-src 'self'`.
 - **Sin DSN:** Sentry no se inicializa; no hay requests, ni chunk del SDK, ni cookies, ni warnings. El build no falla.
-- **Source maps:** solo se generan y suben si el build corre en CI (Vercel) **y** existen `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` y `SENTRY_PROJECT`. Después de subirlos se borran del output, así que nunca se publican `.map`. El token nunca llega al bundle.
+- **Source maps:** solo se generan y suben si el build corre con `CI` definida (en Hostinger: variable `CI=1` en hPanel; ver `docs/deploy-hostinger.md`) **y** existen `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` y `SENTRY_PROJECT`. Después de subirlos se borran del output, así que nunca se publican `.map`. El token nunca llega al bundle.
 - **Muestreo de rendimiento:** `tracesSampleRate = 0.1` (10 % de cargas/requests). **Sin Session Replay** y sin widget de feedback.
 
 ### Privacidad (para el abogado: Aviso de privacidad / cookies)
@@ -68,7 +68,8 @@ Sentry de errores es una herramienta **técnica / necesaria** (seguridad y funci
 
 - **No** las pongas en Development ni en `web/.env.local`, y **nunca** `SENTRY_DISABLE_SERVER` (solo existe para los tests).
 - El DSN se lee en build: después de agregar o cambiar variables, **Redeploy** (Deployments → ⋯ → Redeploy, sin caché).
-- `environment` sale solo de `VERCEL_ENV` / `NEXT_PUBLIC_VERCEL_ENV` (deja activado *Automatically expose System Environment Variables*). En local es `local`.
+- `environment` sale de `APP_ENV` (`production` / `staging` / `development`; en el navegador, de `NEXT_PUBLIC_APP_ENV`, que se deriva sola de `APP_ENV` al compilar). En Vercel (plan B) sin `APP_ENV` se usa `VERCEL_ENV` (Preview queda como `staging`). Sin entorno declarado es `local`.
+- **Hosting actual: Hostinger.** Las variables de esta tabla se cargan en hPanel → sitio → **Environment variables** (columna "Entornos": Production = app de producción, Preview = app de staging). Para subir source maps agrega también `CI=1`. Guía: `docs/deploy-hostinger.md`, sección 5.
 - Verifica en el log del build: debe aparecer la subida de source maps de `@sentry/nextjs`. Si falta una de las tres variables del token, simplemente no se suben (el build no falla).
 
 ## 4. Verificar que un error de prueba llega a Sentry
