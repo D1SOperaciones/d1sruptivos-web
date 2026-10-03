@@ -2,12 +2,12 @@
  * Forwards quote pipeline errors to Sentry. SERVER ONLY.
  *
  * Every `logQuote("error", ...)` ends up here (see log.ts): delivery failures
- * (502), MISCONFIGURED (503), provider outages (Turnstile, Upstash, Resend,
+ * (502), MISCONFIGURED (503), provider outages (Turnstile, Upstash, SMTP,
  * GoHighLevel, Meta CAPI). One Sentry issue per event name, so a Sentry alert
  * rule "new issue OR issue seen N times" covers the form (docs/monitoreo.md).
  *
  * No PII: only the idempotency key (UUID reference that correlates with the
- * Vercel logs and the internal email), event-specific flags and redacted
+ * server logs, the GHL note and the backup email), event-specific flags and redacted
  * provider error descriptions. The masked lead summary that the logs carry
  * is dropped here on purpose: the key is enough to find the lead.
  * No-op when Sentry is not initialized (no DSN).

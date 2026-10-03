@@ -2,8 +2,8 @@
  * Logging helpers for the quote pipeline. SERVER ONLY.
  *
  * Logs never contain the full email, phone or message of a prospect. They
- * carry the idempotency key (to correlate with Resend / GHL) and a redacted
- * summary that is enough to recover a lead from the internal inbox.
+ * carry the idempotency key (to correlate with GHL notes / the backup email)
+ * and a redacted summary (enough to find the lead, useless to an attacker).
  */
 import type { QuoteRequest } from "@/lib/quote-schema";
 import { reportQuoteError } from "./report";
@@ -29,6 +29,7 @@ export function redactQuote(quote: QuoteRequest) {
     services: quote.services,
     budget: quote.budget || null,
     messageLength: quote.message.length,
+    utmSource: quote.attribution?.utmSource ?? null,
   };
 }
 
