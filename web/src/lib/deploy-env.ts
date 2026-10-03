@@ -4,7 +4,9 @@
  * The risk: on Hostinger nothing sets the environment for us. If `APP_ENV`
  * is forgotten, `getAppEnv()` falls back to "development" and production
  * would silently (a) tell Google not to crawl it (robots.txt Disallow) and
- * (b) run /cotizar with simulated providers. Three layers close it:
+ * (b) run /cotizar with simulated providers. The layers below close it; on
+ * top of them, lib/quote/config.ts (`deploymentEnvProblem`) makes such a
+ * server answer 503 on /cotizar instead of simulating:
  *
  *  1. BUILD (`checkBuildEnv`, called from next.config.ts during
  *     `next build`): fails the build on contradictory or incomplete values,
@@ -38,6 +40,7 @@ export interface EnvCheckResult {
 /** Secrets that only a real deployment has. Their presence = "deploying". */
 const DEPLOY_SECRET_KEYS = [
   "RESEND_API_KEY",
+  "SMTP_PASS",
   "TURNSTILE_SECRET_KEY",
   "UPSTASH_REDIS_REST_URL",
   "META_CAPI_ACCESS_TOKEN",
@@ -107,7 +110,7 @@ export function checkBuildEnv(env: EnvRecord): EnvCheckResult {
       );
     } else {
       warnings.push(
-        "APP_ENV is not set: building as \"development\" (robots.txt blocks crawlers, /cotizar may run simulated). " +
+        "APP_ENV is not set: building as \"development\" (robots.txt blocks crawlers, /cotizar is disabled (503) when served with `next start`). " +
           "Fine for local and CI test builds; NEVER deploy this build. Set APP_ENV=development to silence this warning.",
       );
     }
@@ -155,7 +158,7 @@ export function checkRuntimeEnv(env: EnvRecord, builtAppEnv: string | undefined)
   if (appEnv === null) {
     errors.push(
       "APP_ENV is not set on this server and the build did not declare it either. " +
-        "Running as \"development\": robots.txt blocks search engines and /cotizar runs SIMULATED (leads are not delivered). " +
+        "Running as \"development\": robots.txt blocks search engines and /cotizar refuses every quote with a 503 (no lead is lost silently, none is delivered). " +
         "Set APP_ENV in hPanel -> Environment variables (saving redeploys the app).",
     );
   } else if (present(env, "APP_ENV") && !runtime) {

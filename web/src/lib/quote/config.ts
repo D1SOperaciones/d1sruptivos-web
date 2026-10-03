@@ -11,11 +11,14 @@
  *  - strict (deployed: production or staging): at least one real channel and
  *    a real Turnstile secret are required. Otherwise the endpoint answers 503
  *    and logs an error. It never pretends a quote was delivered.
- *  - fallback (local dev): with no channel at all, the lead is logged
- *    (redacted) and the response is flagged `simulated: true`.
+ *  - fallback (local dev: `next dev`, or APP_ENV=development declared
+ *    explicitly): with no channel at all, the lead is logged (redacted) and
+ *    the response is flagged `simulated: true`.
+ *  - a production server with APP_ENV missing (build and runtime) or
+ *    contradicting the build always answers 503 (`deploymentEnvProblem`).
  */
 
-import { isDeployed } from "@/lib/env";
+import { getExplicitAppEnv, isDeployed, parseAppEnv } from "@/lib/env";
 import type { GhlApiConfig } from "./ghl-api";
 import { isUpstashConfigured } from "./rate-limit";
 import { TURNSTILE_TEST_SECRET_KEY, isTurnstileTestSecret } from "./turnstile";
@@ -45,9 +48,36 @@ export interface QuoteConfig {
   turnstileTestMode: boolean;
 }
 
-/** Deployed environments (production and staging) never use fallbacks. */
+/**
+ * Why a server that resolves to "development" must still refuse quotes, or
+ * `null` when the environment is consistent:
+ *  - the build was made for production / staging (NEXT_PUBLIC_APP_ENV is
+ *    inlined at build time) but the runtime APP_ENV says development;
+ *  - a production server (`next start` / standalone: NODE_ENV=production)
+ *    never declared its environment (APP_ENV forgotten in hPanel at build
+ *    AND at runtime).
+ * Only `next dev`, or a server that explicitly declares APP_ENV=development
+ * (local, CI, E2E), may simulate deliveries.
+ */
+export function deploymentEnvProblem(): string | null {
+  if (isDeployed()) return null;
+  const built = parseAppEnv(process.env.NEXT_PUBLIC_APP_ENV);
+  if (built === "production" || built === "staging") {
+    return `APP_ENV (runtime value contradicts this ${built} build)`;
+  }
+  if (process.env.NODE_ENV === "production" && getExplicitAppEnv() === null) {
+    return "APP_ENV (not declared on this production server)";
+  }
+  return null;
+}
+
+/**
+ * Deployed environments (production and staging) never use fallbacks; a
+ * production server with a missing or contradictory APP_ENV is treated the
+ * same way (fail closed, see `deploymentEnvProblem`).
+ */
 export function isStrictEnvironment(): boolean {
-  return isDeployed();
+  return isDeployed() || deploymentEnvProblem() !== null;
 }
 
 function env(name: string): string | null {
@@ -201,6 +231,11 @@ export type ConfigResult =
  *  - Upstash missing (per-instance rate limit / de-duplication only).
  */
 export function resolveQuoteConfig(): ConfigResult {
+  // Undeclared / contradictory environment on a production server: refuse
+  // (503) instead of simulating or verifying Turnstile against localhost.
+  const envProblem = deploymentEnvProblem();
+  if (envProblem) return { ok: false, missing: [envProblem] };
+
   const strict = isStrictEnvironment();
   const ghl = readGhlApi();
   const webhook = readWebhookUrl(strict);

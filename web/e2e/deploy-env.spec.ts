@@ -52,6 +52,8 @@ test.describe("build guard (checkBuildEnv)", () => {
       { RESEND_API_KEY: "x" },
       { TURNSTILE_SECRET_KEY: "x" },
       { GHL_API_TOKEN: "x" },
+      { GHL_PRIVATE_TOKEN: "x" },
+      { SMTP_PASS: "x" },
       { SENTRY_AUTH_TOKEN: "x" },
     ]) {
       const res = checkBuildEnv(env);
@@ -91,7 +93,8 @@ test.describe("runtime guard (checkRuntimeEnv)", () => {
   test("no APP_ENV at runtime nor at build: error", () => {
     const res = checkRuntimeEnv({}, undefined);
     expect(res.errors).toHaveLength(1);
-    expect(res.errors[0]).toContain("SIMULATED");
+    // lib/quote/config.ts makes such a server refuse quotes instead of simulating them.
+    expect(res.errors[0]).toContain("refuses every quote with a 503");
   });
 
   test("runtime without APP_ENV but built for production: falls back to the build", () => {
