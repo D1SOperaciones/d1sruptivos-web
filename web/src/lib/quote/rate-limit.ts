@@ -97,21 +97,27 @@ export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
 }
 
 /**
- * Client IP. On Vercel, `x-real-ip` / `x-forwarded-for` are set by the edge
- * and cannot be spoofed by the client. Outside Vercel (local `next start`)
- * they are client-controlled: acceptable for dev/tests only.
+ * Client IP, taken from `X-Forwarded-For` counting TRUSTED_PROXY_HOPS from the
+ * right: each trusted proxy appends the address it received the connection
+ * from, so the right-most entries cannot be forged by the visitor (anything a
+ * client sends ends up on the left). `X-Real-IP` is ignored: its origin is
+ * undocumented on Hostinger and a client can send it.
  *
- * TODO(infra): production moves to Hostinger. Until infra-devops confirms
- * which header its proxy sets (and that it OVERWRITES, not appends to, any
- * value sent by the client), the per-IP rate limit and the IP sent to
- * Turnstile / Meta CAPI can be spoofed there by sending `X-Real-IP` or
- * `X-Forwarded-For`. Turnstile stays the hard gate. Fix: read only the
- * header Hostinger guarantees (or the right-most trusted hop of XFF).
+ * TRUSTED_PROXY_HOPS (server env): 1 by default (Hostinger web proxy), 2 with
+ * the Hostinger CDN enabled. Verify the value in staging before launch
+ * (docs/deploy-hostinger.md, "IP real"). Turnstile stays the hard gate.
  */
+function trustedProxyHops(): number {
+  const parsed = Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "", 10);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 5 ? parsed : 1;
+}
+
 export function getClientIp(request: Request): string {
-  const real = request.headers.get("x-real-ip")?.trim();
-  if (real) return real.slice(0, 64);
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  if (forwarded) return forwarded.slice(0, 64);
-  return "unknown";
+  const chain = (request.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (chain.length === 0) return "unknown";
+  const index = Math.max(0, chain.length - trustedProxyHops());
+  return chain[index].slice(0, 64);
 }

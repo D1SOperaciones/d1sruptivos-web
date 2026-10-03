@@ -216,7 +216,7 @@ En Hostinger la app no recibe la conexión del visitante: recibe la del proxy we
 
   Comparar con tu IP pública real (<https://ifconfig.me>). La IP real debe aparecer al final de la cadena y `1.2.3.4` al principio; si `X-Real-IP` sigue siendo `5.6.7.8`, Hostinger no la sobrescribe y **no** se puede usar.
 
-La recomendación exacta para `getClientIp` está en el reporte de esta tarjeta (la aplica backend-forms).
+`getClientIp` (`web/src/lib/quote/rate-limit.ts`) ya implementa esto: ignora `X-Real-IP` y toma la entrada `N` desde el final de `X-Forwarded-For`, con `N` = variable de servidor `TRUSTED_PROXY_HOPS` (1 por defecto). Si la verificación muestra otra cosa, ajustar esa variable en hPanel (no requiere cambiar código).
 
 ## 11. Plan B: Vercel
 
