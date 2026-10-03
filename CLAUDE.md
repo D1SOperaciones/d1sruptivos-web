@@ -11,17 +11,19 @@ Agencia digital (México). Sitio de marca + portafolio + captación de leads.
 
 ## Stack
 
-- Next.js **16.3.4** (App Router, Turbopack, React Server Components), React 19.2, TypeScript `strict`.
+- Next.js **16.3.8** (App Router, Turbopack, React Server Components), React 19.2, TypeScript `strict`.
 - Tailwind CSS v4 (`@tailwindcss/postcss`, tokens en `src/app/globals.css`).
 - Fuentes: Luam local (`next/font/local`) + Inter (`next/font/google`).
 - ESLint 9 flat config (`eslint-config-next` core-web-vitals + typescript).
-- Deploy: Vercel (Root Directory `web`). Tests E2E: Playwright con Chrome del sistema (`npm run test:e2e`).
+- Deploy: **Hostinger Node.js** (build nativo desde GitHub, `output: "standalone"` + `sharp`; `main` → producción, `develop` → staging). Entorno por `APP_ENV` (`src/lib/env.ts`), nunca `VERCEL_ENV`. Vercel = plan B. Guía: `docs/deploy-hostinger.md`.
+- Leads: `/cotizar` → GoHighLevel API v2 → webhook GHL → correo SMTP de respaldo (`src/lib/quote/`, guía `docs/cotizar-backend.md`). La confirmación al prospecto la envía un workflow de GHL. Sin Resend.
+- Tests E2E: Playwright con Chrome del sistema (`npm run test:e2e`, corre sobre el servidor standalone).
 - Contenido: todo en `web/src/lib/data.ts` (servicios, `caseStudies`, `team`, `serviceOptions`).
 
 ## Qué ya existe
 
 - **Home** (`src/app/page.tsx`): Hero, About, Servicios, `ClientMarquee` (logos → azul de marca en hover, link a cada caso), Portafolio, Testimonios (Romero, Sunflower, MiLoveUp: **borradores sin validar**), CtaFinal, Nav (con link a Equipo), Footer.
-- **`/cotizar`**: `QuoteForm.tsx` cliente con validación local; el envío es **simulado** (sin backend).
+- **`/cotizar`**: `QuoteForm.tsx` + `POST /api/quote` (Zod, Turnstile, honeypot, rate limit, idempotencia, Meta CAPI). En local sin canales el envío es simulado; en production/staging falla cerrado (503).
 - **`/equipo`**: 5 integrantes con placeholders.
 - **`/portafolio/[slug]`**: 7 casos (Sunflower Garden, Romero Flower Shop, MTS Luxury Travels, MiLoveUp, CliniqUp, COMEXI, Capital Ferretera) con color de marca, logo y galería. Ya usa `generateStaticParams`, `generateMetadata` básico y `notFound()`.
 - **Sunflower Garden** es el caso completo de referencia: ubicación, cliente desde 2021, link real, 3 `StatBadge`, `CaseStudyTimeline` de 6 etapas, 8 chips de servicios, testimonio y CTA propio.
@@ -30,7 +32,7 @@ Agencia digital (México). Sitio de marca + portafolio + captación de leads.
 
 ## Checklist de lanzamiento
 
-Vive en Trello: tablero "🎛️ CENTRO DE MANDO | D1SRUPTIVOS", lista "WEB - D1SRUPTIVOS". Las tarjetas se mueven a "👀 En revisión"; **nunca a Hecho** (eso lo hace Armando). Si Trello no es accesible, usar la asignación de tarjetas de `.claude/agents/tech-lead.md`.
+Vive en Trello: tablero "🎛️ CENTRO DE MANDO | D1SRUPTIVOS", lista "WEB - D1SRUPTIVOS". Las tarjetas del proyecto llevan el prefijo `[🧠]` y se mueven a "👀 En revisión"; **nunca a Hecho** (eso lo hace Armando). Si una tarjeta para Armando cita un documento, se adjunta el archivo (él no tiene acceso al repo). Si Trello no es accesible, usar la asignación de tarjetas de `.claude/agents/tech-lead.md`.
 
 ## Equipo de agentes (`.claude/agents/`)
 
