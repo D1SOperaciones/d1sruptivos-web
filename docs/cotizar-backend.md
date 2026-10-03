@@ -1,108 +1,197 @@
-# Backend del formulario `/cotizar`
+# Backend del formulario `/cotizar` (GoHighLevel API v2)
 
-Cómo funciona el envío del formulario de cotización, qué cuentas hay que crear, qué variables cargar en Vercel y cómo probarlo con envíos reales.
+Cómo llega una cotización del sitio a GoHighLevel (GHL), qué hay que configurar en GHL, qué variables cargar en el servidor (Hostinger, hPanel) y cómo probarlo con envíos reales.
 
-## Lo importante en 5 líneas
+## Lo importante en 6 líneas
 
-- El formulario (`web/src/app/cotizar/QuoteForm.tsx`) hace `POST /api/quote` con JSON. El endpoint vive en `web/src/app/api/quote/route.ts`.
-- Validación: un solo schema de Zod (`web/src/lib/quote-schema.ts`) lo usan el navegador (mensajes inmediatos) y el servidor (el filtro real).
-- Cada cotización genera **un correo interno** al equipo (con `Reply-To` del prospecto), **un lead en GoHighLevel** (Inbound Webhook) y **un correo de confirmación** al prospecto.
-- Sin llaves (local o Preview) no se envía nada: el servidor registra un resumen en consola y responde `{ ok: true, simulated: true }`. **En producción, sin llaves, responde 503** y nunca finge haber enviado.
-- Pendiente humano: cuenta de Resend + dominio verificado, buzón interno (`QUOTE_TO_EMAIL`), workflow de GHL, SLA de respuesta del correo de confirmación.
+- El formulario (`web/src/app/cotizar/QuoteForm.tsx`) hace `POST /api/quote` con JSON. La lógica vive en `web/src/lib/quote/handler.ts` (el archivo de ruta solo la reexporta).
+- El servidor crea o actualiza el **contacto** y crea la **oportunidad** en GHL por la **API v2** (Private Integration). Si la API falla, intenta el **webhook** de un workflow (plan B). Si GHL falla por completo, manda un **correo de respaldo** al equipo por SMTP.
+- La **confirmación al prospecto, el aviso interno, la tarea y el recordatorio los hace el workflow "Lead web" de GHL**, no el servidor.
+- Se guardan UTMs, `gclid`/`fbclid`, landing page y referrer (primer contacto de la sesión), sin cookies.
+- En local sin llaves no se envía nada (`{ ok: true, simulated: true }`). **En production/staging (`APP_ENV`) sin ningún canal o sin Turnstile real responde 503** y nunca finge haber enviado.
+- Pendiente humano: Private Integration + IDs, campos personalizados, pipeline, workflow "Lead web" (con el SLA de respuesta), buzón SMTP de respaldo, variables en hPanel y los 3 envíos de prueba.
 
 ---
 
 ## 1. Flujo de una cotización
 
-1. El navegador valida con el schema. Si hay errores, no llama al servidor.
+1. El navegador valida con el schema compartido (`web/src/lib/quote-schema.ts`). Si hay errores, no llama al servidor.
 2. Genera una clave de idempotencia (UUID v4) **una vez por formulario** y la reutiliza en cada reintento.
-3. `POST /api/quote` con `Content-Type: application/json`. El servidor:
+3. Adjunta la atribución de primer contacto (`attribution`, ver sección 8).
+4. `POST /api/quote`. El servidor, en este orden:
    1. Exige `application/json` (415) y mismo origen si viene `Origin` (403).
    2. Rate limit: 5 peticiones por hora por IP (429 con `Retry-After`).
    3. Lee como máximo 16 KB (413) y exige JSON válido (400).
-   4. Valida con el mismo schema, en modo estricto: claves desconocidas → 400; errores por campo → 400 con `fieldErrors` en español.
-   5. Honeypot lleno o envío en menos de 3 s desde que cargó el formulario → 400 genérico (sin enviar nada).
-   6. Revisa la configuración. Producción sin correo o sin Turnstile → 503.
+   4. Valida con el mismo schema en modo estricto: claves desconocidas → 400; errores por campo → 400 con `fieldErrors` en español. La atribución es **tolerante**: un valor raro se descarta, nunca rechaza el lead.
+   5. Honeypot lleno o envío en menos de 3 s → 400 genérico (sin enviar nada).
+   6. Revisa la configuración. Production/staging sin ningún canal o sin Turnstile real → 503.
    7. Verifica el token de Turnstile con Cloudflare (400 si es inválido/vacío; 503 si Cloudflare no responde).
-   8. "Reclama" la clave de idempotencia (ver sección 5).
-   6. Envía **en paralelo** el correo interno y el lead a GHL (timeout de 5 s). El lead se da por capturado si **al menos uno** de los dos canales reales funcionó. Si fallan ambos → 502 y el usuario puede reintentar.
-   7. Programa el correo de confirmación con `after()` de Next.js: se envía después de responder y, si falla, solo se registra (el lead ya está capturado).
-4. La UI muestra: `Enviando...` (botón deshabilitado) → éxito, o un aviso de error con el botón `Reintentar envío`.
+   8. "Reclama" la clave de idempotencia (sección 9).
+   9. Cadena de entrega (sección 2). Si ningún canal tomó el lead → 502 y libera la clave para que el reintento funcione.
+   10. Después de responder (`after()`): etiquetas + nota en GHL (solo vía API) y el `Lead` de Meta CAPI (solo con consentimiento de marketing; `docs/meta-pixel-capi.md`).
+5. La UI muestra `Enviando...` (botón deshabilitado) → éxito, o un aviso de error con el botón `Reintentar envío`. El aviso de privacidad está junto al botón.
 
 ### ¿Por qué Route Handler y no Server Action?
 
-- Necesitamos **códigos HTTP reales** (400, 413, 415, 429, 502, 503) para la UI, los tests (`page.route("**/api/quote")` y Playwright `request`) y para probar con `curl`. Una Server Action siempre responde 200 con un payload RSC y se invoca por un ID interno cifrado: no hay URL estable para probarla ni para que `security-engineer` la audite con herramientas estándar.
-- El Route Handler no tiene el límite de 1 MB ni la verificación de `Origin` que Next aplica a las Server Actions, así que **los implementamos a mano**: límite de 16 KB leyendo el stream y comparación `Origin`/`Host` (además, exigir `application/json` obliga a un preflight CORS en peticiones cross-site).
+- Necesitamos **códigos HTTP reales** (400, 413, 415, 429, 502, 503) para la UI, los tests y para probar con `curl`. Una Server Action siempre responde 200 con un payload RSC y se invoca por un ID interno: no hay URL estable para auditarla.
+- El Route Handler no tiene el límite de 1 MB ni la verificación de `Origin` de las Server Actions, así que **están hechos a mano**: límite de 16 KB leyendo el stream y comparación `Origin`/`Host`.
 
 ### Respuestas del endpoint
 
 | Código | `error` | Cuándo |
 | --- | --- | --- |
-| 200 | (`ok: true`) | Lead capturado. `simulated: true` en modo sin llaves; `duplicate: true` si la clave ya se procesó. |
+| 200 | (`ok: true`) | Lead capturado por algún canal. `simulated: true` en local sin canales; `duplicate: true` si la clave ya se procesó. |
 | 400 | `validation_failed` / `invalid_request` | Schema inválido, JSON roto, claves extra, UTF-8 inválido, honeypot lleno, envío demasiado rápido. |
 | 400 | `verification_failed` | Token de Turnstile vacío, inválido, vencido o reutilizado. |
-| 429 | `rate_limited` | Más de 5 peticiones en una hora desde la misma IP. |
 | 403 | `forbidden_origin` | `Origin` de otro dominio. |
 | 405 | — | Cualquier método que no sea `POST`. |
 | 409 | `in_progress` | Otra petición con la misma clave aún se está procesando. |
 | 413 | `payload_too_large` | Cuerpo > 16 KB. |
 | 415 | `unsupported_media_type` | No es `application/json`. |
-| 502 | `delivery_failed` | Fallaron el correo interno y el CRM. |
-| 503 | `service_unavailable` | Producción sin configuración de correo o de Turnstile; Cloudflare no responde. |
+| 429 | `rate_limited` | Más de 5 peticiones en una hora desde la misma IP. |
+| 502 | `delivery_failed` | Fallaron todos los canales configurados (API, webhook y correo). |
+| 503 | `service_unavailable` | Production/staging sin canales o sin Turnstile real; Cloudflare no responde. |
 
-Los mensajes al cliente son genéricos; los detalles del proveedor solo van al log del servidor.
-
----
-
-## 2. Resend (correo)
-
-**Pendiente humano: Armando.**
-
-1. Crear cuenta en <https://resend.com> con el correo de operaciones.
-2. **Domains → Add Domain**. Seguir la sección 3.1 de [`docs/correo-spf-dkim-dmarc.md`](./correo-spf-dkim-dmarc.md) (registros MX/TXT en `send` y DKIM en `resend._domainkey` en Namecheap). Esperar a que quede **Verified**.
-3. **API Keys → Create API Key**: nombre `web-produccion`, permiso **Sending access**, dominio: el verificado. Copiar la llave (solo se muestra una vez) directo a Vercel; no pegarla en chats ni documentos.
-4. Definir:
-   - `QUOTE_FROM_EMAIL`: remitente del dominio verificado, p. ej. `D1SRUPTIVOS <hola@send.d1sruptivos.com>` (o el que se decida en la guía de SPF/DKIM).
-   - `QUOTE_TO_EMAIL`: buzón del equipo que recibe las cotizaciones (**aún no definido**). Se aceptan varios separados por coma.
-5. Los correos se generan con React Email (`web/src/emails/`):
-   - `QuoteInternalEmail.tsx`: todos los datos, asunto `Nueva cotización: <empresa> (<nombre>)`, `Reply-To` = prospecto (responder al correo le escribe directo).
-   - `QuoteConfirmationEmail.tsx`: "Recibimos tu solicitud…". **No repite el mensaje ni la empresa** del prospecto (evita que el formulario se use para mandar contenido arbitrario a terceros desde nuestro dominio). Su `Reply-To` es el primer buzón de `QUOTE_TO_EMAIL`.
-   - El plazo de respuesta está como `[PENDIENTE: SLA de respuesta]` en `QuoteConfirmationEmail.tsx` (`QUOTE_RESPONSE_SLA`). **Armando debe definirlo antes del lanzamiento**; `npm run scan:placeholders` lo marca como BLOCKER.
-6. Ambos envíos usan la idempotencia nativa de Resend (`quote-internal/<uuid>`, `quote-confirmation/<uuid>`, ventana de 24 h): aunque un reintento llegue a otra instancia del servidor, Resend no duplica el correo.
+Los mensajes al cliente son genéricos; los detalles del proveedor solo van al log del servidor (enmascarados) y a Sentry.
 
 ---
 
-## 3. GoHighLevel (CRM) vía Inbound Webhook
+## 2. Cadena de entrega y matriz de canales
 
-**Pendiente humano: Armando (o quien administre GHL).**
+```
+API v2 de GHL ──ok──> listo (contacto + oportunidad; etiquetas y nota después)
+   │ falla / no configurada
+   v
+Webhook de GHL (plan B) ──ok──> listo (el workflow crea contacto + oportunidad)
+   │ falla / no configurado
+   v
+Correo de respaldo (SMTP) ──ok──> listo, pero el lead NO está en GHL: cargarlo a mano
+   │ falla / no configurado
+   v
+502 (el visitante puede reintentar; la clave se libera)
+```
 
-1. En la subcuenta de GHL: **Automation → Workflows → Create Workflow → Start from scratch**.
-2. Trigger: **Inbound Webhook**. GHL muestra una URL (`https://services.leadconnectorhq.com/hooks/...`). Esa URL es `GHL_WEBHOOK_URL`. Trátala como **secreto**: quien la tenga puede crear contactos.
-3. Para que GHL "aprenda" los campos, haz un envío de prueba (sección 6, prueba 2) con la URL ya cargada en un entorno de prueba, o usa el botón de muestra de GHL pegando el JSON de abajo. Luego pulsa **Fetch sample requests** y selecciona la petición.
-4. Acción **Create/Update Contact** y mapea:
+Es secuencial a propósito: el webhook solo corre si la API falló (si no, el contacto se crearía dos veces) y el correo solo si GHL falló por completo.
 
-   | Campo de GHL | Clave del JSON |
+| API (`GHL_PRIVATE_TOKEN` + IDs) | Webhook (`GHL_WEBHOOK_URL`) | SMTP (`SMTP_*`) | Qué pasa |
+| --- | --- | --- | --- |
+| Sí | — | — | API. Si falla → 502. Se registra error "SMTP backup not configured" en cada envío. |
+| Sí | Sí | — | API; si falla → webhook; si falla → 502. |
+| Sí | Sí / No | Sí | API; si falla → webhook (si hay); si falla → correo de respaldo (**recomendado en producción**). |
+| No | Sí | Sí / No | Webhook (plan B); si falla → correo (si hay) → 502. |
+| No | No | Sí | Solo correo ("GHL no está conectado"). Se registra error en cada envío. |
+| No | No | No | Production/staging: **503**. Local: simulado (`simulated: true`). |
+
+Un canal con variables incompletas o inválidas se ignora y se registra el **nombre** de la variable que falta (nunca su valor).
+
+---
+
+## 3. GoHighLevel: configuración (Pendiente humano: Armando o el responsable de GHL)
+
+Todo en la **subcuenta** (location) de D1SRUPTIVOS.
+
+### 3.1 Private Integration (token de la API)
+
+1. Subcuenta → **Settings → Private Integrations → Create new Integration**. Si no aparece, la agencia debe habilitarlo (en algunas cuentas está en **Labs**) o darte el permiso.
+2. Nombre: `sitio-web-cotizar`. Descripción: "Formulario /cotizar del sitio".
+3. **Scopes** (solo estos; mínimo privilegio):
+
+   | Scope | Para qué |
    | --- | --- |
-   | First Name | `first_name` |
-   | Last Name | `last_name` |
-   | Email | `email` |
-   | Phone | `phone` |
-   | Company Name | `company_name` |
-   | Source | `source` |
-   | Campo personalizado "Servicios" (texto) | `services` |
-   | Campo personalizado "Presupuesto" (texto) | `budget` |
-   | Campo personalizado "Mensaje" (texto largo) | `message` |
-   | Campo personalizado "Referencia web" (texto) | `reference` |
+   | `contacts.write` | Upsert de contacto, agregar etiquetas y la nota. |
+   | `opportunities.write` | Crear la oportunidad. |
+   | `opportunities.readonly` | Buscar una oportunidad abierta reciente del mismo contacto (anti-duplicado). |
+   | `locations/customFields.readonly` | Leer los IDs de los campos personalizados por su clave. |
 
-   Recomendado después: **Add Tag** `web-cotizar`, crear **Opportunity** en el pipeline de ventas y una notificación interna.
-5. Guardar y **Publish** el workflow.
+   (En pantalla aparecen como "Edit Contacts", "Edit/View Opportunities" y "View Custom Fields"; el nombre exacto puede variar.)
+4. Copiar el token **directo a hPanel** (`GHL_PRIVATE_TOKEN`), sin la palabra `Bearer`. No pegarlo en chats, documentos ni capturas.
+5. Rotación: HighLevel recomienda rotarlo cada 90 días (**Rotate**: el token viejo sigue funcionando 7 días). Al rotar, actualizar hPanel y reiniciar la app.
 
-### Payload que envía el sitio (JSON plano)
+Datos técnicos (de la documentación oficial de HighLevel): base `https://services.leadconnectorhq.com`, encabezados `Authorization: Bearer <token>` y `Version: 2021-07-28`. Límites: 100 peticiones / 10 s y 200,000 / día por subcuenta; cada lead usa de 3 a 6.
+
+### 3.2 IDs: location, pipeline y etapa
+
+- **Location ID** (`GHL_LOCATION_ID`): en **Settings → Business Profile** (campo "Location ID"), o en la URL de la subcuenta: `app.gohighlevel.com/v2/location/<LOCATION_ID>/...`.
+- **Pipeline**: Opportunities → Pipelines → crear (o usar) el pipeline de ventas con una etapa de entrada llamada **"Nuevo lead web"** (debe ser la primera).
+- **Pipeline ID y Stage ID** (`GHL_PIPELINE_ID`, `GHL_PIPELINE_STAGE_ID`): con el token ya creado, desde una terminal:
+
+  ```bash
+  curl -s "https://services.leadconnectorhq.com/opportunities/pipelines?locationId=<LOCATION_ID>" \
+    -H "Authorization: Bearer <TOKEN>" -H "Version: 2021-07-28" -H "Accept: application/json"
+  ```
+
+  La respuesta lista cada pipeline con su `id` y sus `stages` (`id`, `name`). Copiar el `id` del pipeline y el `id` de la etapa "Nuevo lead web". (Este `curl` requiere temporalmente el scope `opportunities.readonly`, que ya está en la lista.)
+
+### 3.3 Campos personalizados del contacto
+
+Settings → **Custom Fields** → Add Field → modelo **Contact**. El sitio los busca por su **clave única** (`{{ contact.<clave> }}`), así que **no hace falta copiar IDs**. Crear con el nombre exacto de la columna "Nombre al crear" (sin acentos, para que la clave salga igual); después puedes cambiar la etiqueta visible si quieres, la clave no cambia. Verifica la clave en la lista de campos.
+
+| Nombre al crear | Clave esperada | Tipo | Obligatorio |
+| --- | --- | --- | --- |
+| Servicio de interes | `contact.servicio_de_interes` | Texto de una línea (o Checkbox con las mismas opciones que el formulario) | Sí |
+| Presupuesto | `contact.presupuesto` | Texto de una línea | Sí |
+| Mensaje | `contact.mensaje` | Texto multilínea | Sí |
+| utm_source | `contact.utm_source` | Texto de una línea | Recomendado |
+| utm_medium | `contact.utm_medium` | Texto de una línea | Recomendado |
+| utm_campaign | `contact.utm_campaign` | Texto de una línea | Recomendado |
+| utm_term | `contact.utm_term` | Texto de una línea | Opcional |
+| utm_content | `contact.utm_content` | Texto de una línea | Opcional |
+| gclid | `contact.gclid` | Texto de una línea | Opcional |
+| fbclid | `contact.fbclid` | Texto de una línea | Opcional |
+| Landing page | `contact.landing_page` | Texto de una línea | Recomendado |
+| Referrer | `contact.referrer` | Texto de una línea | Recomendado |
+
+- Si un campo no existe, el sitio lo omite y registra un aviso `GHL custom fields missing` con las claves (nunca valores). **El dato no se pierde**: cada envío deja también una **nota** en el contacto con la solicitud completa (servicios, presupuesto, mensaje, UTMs, landing, referrer, referencia).
+- Por qué por clave y no por ID en variables de entorno: serían 12 variables más que mantener a mano; con la clave basta crear el campo con el nombre correcto. El sitio pide la lista una vez y la guarda 10 minutos por instancia. Costo: el scope `locations/customFields.readonly` y una llamada extra en frío.
+- Los campos del contacto guardan **el último** envío; el historial queda en las notas.
+- El presupuesto se guarda **solo como texto** en `presupuesto`. La oportunidad **no** lleva monto (`monetaryValue`): el rango no es un valor de venta.
+
+### 3.4 Duplicados
+
+- **Contactos**: el upsert de la API respeta **Settings → Business Profile → "Allow Duplicate Contact"**. Recomendado: **desactivado** (GHL busca por email y teléfono y actualiza el existente). Si se activa, configurar la prioridad **Email → Teléfono**.
+- **Oportunidades**: si el contacto ya existe y tiene una oportunidad **abierta en este pipeline creada hace menos de 24 h**, el sitio la reutiliza (no crea otra) y solo agrega la nota. Si es más vieja, crea una nueva. Verificar en **Settings → Opportunities** si existe la opción "Allow duplicate opportunities": si está desactivada, GHL rechazaría la nueva oportunidad de un cliente que regresa; en ese caso el sitio pasa al webhook / correo de respaldo (el lead no se pierde, pero conviene activarla).
+- **Doble envío** (doble clic, reintento): la clave de idempotencia lo frena antes de llegar a GHL (sección 9).
+
+### 3.5 Etiquetas
+
+El sitio agrega (sin borrar las existentes) `web`, `cotizar` y `utm:<fuente>` si hay `utm_source` (en minúsculas, sin acentos, solo `a-z 0-9 . _ -`, máx. 40; p. ej. `utm:google-ads`).
+
+### 3.6 Workflow "Lead web" (confirmación, aviso, tarea, recordatorio)
+
+Automation → Workflows → Create Workflow → Start from scratch. Nombre **"Lead web"**.
+
+1. **Trigger: Opportunity Created** (o "Pipeline Stage Changed"), filtros: Pipeline = el de ventas, Stage = **Nuevo lead web**. Así corre una vez por oportunidad nueva, venga de la API o del webhook (plan B). Una oportunidad reutilizada (doble envío en < 24 h) **no** lo dispara.
+2. **Settings del workflow**: Allow re-entry = **Sí** (un cliente que regresa días después debe recibir atención), pero con la protección anti-reenvío del paso 3.
+3. **Confirmación al prospecto con protección anti-reenvío** (obligatoria, ver "Para revisión de seguridad"):
+   - If/Else: el contacto **tiene** la etiqueta `confirmacion-cotizar-24h` → no enviar (ir al paso 4).
+   - Si no: **Send Email** al contacto + **Add Tag** `confirmacion-cotizar-24h`.
+   - Workflow aparte **"Quitar tag confirmación"**: trigger Contact Tag Added = `confirmacion-cotizar-24h` → **Wait** 24 horas → **Remove Tag** `confirmacion-cotizar-24h`.
+   - Resultado: máximo **1 confirmación por contacto cada 24 h**, aunque alguien envíe el formulario muchas veces con el correo de otra persona.
+   - Texto sugerido (borrador, no legal): asunto "Recibimos tu solicitud de cotización · D1SRUPTIVOS"; cuerpo: "¡Gracias! Recibimos tu solicitud. Te contactaremos en `[PENDIENTE: SLA de respuesta]` para platicar sobre tu proyecto." **Armando define el SLA.**
+   - **No** incluir en el correo el mensaje, la empresa ni el nombre que escribió el prospecto (un atacante podría poner un enlace ahí y usar el formulario para mandar spam a terceros desde nuestro dominio). Usar un saludo genérico ("¡Gracias!").
+   - Remitente: un buzón del dominio verificado en GHL (Settings → Email Services / LC Email, con SPF/DKIM según `docs/correo-spf-dkim-dmarc.md`).
+4. **Aviso interno**: **Internal Notification** → Email (y opcionalmente SMS/WhatsApp) al equipo con `{{contact.name}}`, `{{contact.email}}`, `{{contact.phone}}`, `{{contact.company_name}}`, `{{contact.servicio_de_interes}}`, `{{contact.presupuesto}}`, `{{contact.mensaje}}` y el enlace a la oportunidad.
+5. **Tarea**: **Add Task** "Contactar lead web: {{contact.company_name}}", asignada al responsable de ventas, vencimiento **[PENDIENTE: SLA de respuesta]** (p. ej. 1 día hábil).
+6. **Recordatorio**: **Wait** [mismo SLA] → If/Else: la oportunidad sigue en la etapa "Nuevo lead web" → **Internal Notification** "Lead web sin atender: {{contact.company_name}}".
+7. **Save** y **Publish**.
+
+### 3.7 Plan B: webhook de entrada
+
+Solo hace falta si se quiere un segundo camino a GHL (recomendado) o mientras la API no esté lista.
+
+1. Nuevo workflow **"Lead web (webhook)"**. Trigger **Inbound Webhook**. GHL muestra una URL `https://services.leadconnectorhq.com/hooks/...`: es `GHL_WEBHOOK_URL`. **Es un secreto** (quien la tenga puede crear contactos).
+2. Para que GHL "aprenda" los campos, pega el JSON de abajo como muestra (o haz un envío de prueba desde staging) y usa **Fetch sample requests**.
+3. Acción **Create/Update Contact**: First Name ← `first_name`, Last Name ← `last_name`, Email ← `email`, Phone ← `phone`, Company Name ← `company_name`, Source ← `source`, y los campos personalizados de 3.3 ← `services`, `budget`, `message`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `gclid`, `fbclid`, `landing_page`, `referrer`.
+4. **Add Tag**: `web`, `cotizar` (y, si quieres, un tag con `utm_source`).
+5. **Create/Update Opportunity**: pipeline de ventas, etapa **Nuevo lead web**, nombre `Web · {{inboundWebhookRequest.company_name}}`. Esto dispara "Lead web" (si en tu cuenta no lo dispara, copia aquí los pasos 3 a 6 de 3.6).
+6. **Publish**.
+
+Payload (JSON plano) que envía el sitio:
 
 ```json
 {
   "source": "website_cotizar",
-  "submitted_at": "2026-09-30T18:00:00.000Z",
+  "submitted_at": "2026-10-01T18:00:00.000Z",
   "reference": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
   "first_name": "Nombre",
   "last_name": "Apellido",
@@ -113,92 +202,142 @@ Los mensajes al cliente son genéricos; los detalles del proveedor solo van al l
   "services": "Desarrollo web, Branding e identidad visual",
   "budget": "$15,000 - $35,000 MXN",
   "message": "Texto libre del prospecto (puede tener saltos de línea).",
-  "page_url": "https://www.d1sruptivos.com/cotizar"
+  "page_url": "https://www.d1sruptivos.com/cotizar",
+  "tags": "web, cotizar, utm:google",
+  "utm_source": "google",
+  "utm_medium": "cpc",
+  "utm_campaign": "lanzamiento",
+  "utm_term": "",
+  "utm_content": "",
+  "gclid": "",
+  "fbclid": "",
+  "landing_page": "https://www.d1sruptivos.com/",
+  "referrer": "https://www.google.com"
 }
 ```
 
-- `reference` es la misma clave de idempotencia que aparece al pie del correo interno: sirve para cruzar un lead entre correo, CRM y logs.
-- `budget` puede venir vacío (`""`) porque es opcional.
-- Si GHL falla o tarda más de 5 s, **el lead no se pierde**: el correo interno sale igual y el log de Vercel registra `[quote] CRM webhook failed` con la referencia y un resumen enmascarado. Ese lead se captura a mano en GHL desde el correo.
+`reference` es la clave de idempotencia: aparece en la nota de GHL, en el correo de respaldo y en los logs, y sirve para cruzar un lead entre los tres. Los campos vacíos llegan como `""`.
+
+### 3.8 Opcional (no implementado): calendario en la página de gracias
+
+Cómo se haría: en GHL, Calendars → crear un calendario de "Llamada de descubrimiento" → **Share / Embed** → copiar la URL del widget. En `QuoteForm.tsx`, en el panel de éxito, mostrar un botón "Agenda una llamada" que abra esa URL (lo más simple y sin cookies de terceros en nuestra página) o un `<iframe>` con el widget. El iframe requiere: agregar el dominio del widget a `frame-src` en la CSP (`web/src/lib/security-headers.ts`, de infra), revisar si el widget pone cookies (consentimiento) y prellenar nombre/email solo por parámetros que GHL documente. Decisión de Armando.
 
 ---
 
-## 4. Variables en Vercel
+## 4. Correo de respaldo (SMTP)
 
-Project → Settings → Environment Variables (detalle completo en `web/.env.example`):
+Solo sale si GHL no tomó el lead (o si GHL no está configurado). Lo recibe el equipo con todos los datos, un aviso amarillo "Respaldo: cárgalo a mano en el CRM", el origen (UTMs) y `Reply-To` = prospecto. Asunto: `[Respaldo] Nueva cotización: <empresa> (<nombre>)`.
 
-| Variable | Secreta | Production | Preview | Quién |
+Se usa SMTP genérico (`nodemailer`) porque hoy el dominio usa **Google Workspace** y el plan de Hostinger incluye buzones: el mismo código sirve para los dos, solo cambian las variables.
+
+**Opción A: Google Workspace (hoy)**
+
+1. Crear (o elegir) un buzón, p. ej. `avisos@d1sruptivos.com`. Activarle la **verificación en dos pasos**.
+2. Cuenta de Google → Seguridad → **Contraseñas de aplicaciones** → crear "sitio-web". Si no aparece, el administrador de Workspace debe permitirlas (o usar el relay SMTP de Workspace).
+3. Variables: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER=avisos@d1sruptivos.com`, `SMTP_PASS=<contraseña de aplicación>`, `QUOTE_FALLBACK_FROM=D1SRUPTIVOS Web <avisos@d1sruptivos.com>`.
+
+**Opción B: buzón de Hostinger**
+
+1. hPanel → Emails → crear `avisos@d1sruptivos.com` (solo si el MX del dominio apunta a Hostinger; si el correo sigue en Google, usar la opción A).
+2. Variables: `SMTP_HOST=smtp.hostinger.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER=avisos@d1sruptivos.com`, `SMTP_PASS=<contraseña del buzón>`, `QUOTE_FALLBACK_FROM=D1SRUPTIVOS Web <avisos@d1sruptivos.com>`.
+
+En ambos casos: `QUOTE_TO_EMAIL` = buzón(es) del equipo, separados por coma (máx. 10). `QUOTE_FALLBACK_FROM` debe ser **el mismo buzón** de `SMTP_USER` (o un alias autorizado), si no el proveedor reescribe el remitente o falla SPF/DKIM. Con `SMTP_PORT=587` y `SMTP_SECURE=false` el servidor **exige STARTTLS** en production/staging (nunca manda la contraseña en claro). Tiempos: 5 s para conectar, 9 s máximo por envío.
+
+---
+
+## 5. Variables en el servidor (hPanel de Hostinger)
+
+hPanel → Websites → (sitio) → **Node.js** (o "Environment variables" de la app). Detalle completo en `web/.env.example`. Después de cambiarlas, **reiniciar la app**; las marcadas "build" requieren **volver a compilar** (la página `/cotizar` es estática).
+
+| Variable | Secreta | Production | Staging | Quién |
 | --- | --- | --- | --- | --- |
-| `RESEND_API_KEY` | Sí | Obligatoria | Opcional (envía correos reales) | Armando |
-| `QUOTE_FROM_EMAIL` | No | Obligatoria | Si hay `RESEND_API_KEY` | Armando |
-| `QUOTE_TO_EMAIL` | No | Obligatoria | Si hay `RESEND_API_KEY` | Armando |
-| `GHL_WEBHOOK_URL` | Sí | Muy recomendada | No (crearía contactos reales) | Armando |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | No (pública) | Obligatoria | No (usa la de prueba) | Armando |
-| `TURNSTILE_SECRET_KEY` | Sí | Obligatoria | No (usa la de prueba) | Armando |
+| `APP_ENV` | No | `production` (runtime **y build**) | `staging` | infra / Armando |
+| `GHL_PRIVATE_TOKEN` | **Sí** | Obligatoria* | Opcional (crea contactos reales) | Armando |
+| `GHL_LOCATION_ID` | No | Con el token | Con el token | Armando |
+| `GHL_PIPELINE_ID` | No | Con el token | Con el token | Armando |
+| `GHL_PIPELINE_STAGE_ID` | No | Con el token | Con el token | Armando |
+| `GHL_WEBHOOK_URL` | **Sí** | Recomendada (plan B) | Opcional | Armando |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | No | Recomendadas (respaldo) | Opcional | Armando |
+| `SMTP_USER` | No | Con `SMTP_HOST` | Opcional | Armando |
+| `SMTP_PASS` | **Sí** | Con `SMTP_HOST` | Opcional | Armando |
+| `QUOTE_FALLBACK_FROM` | No | Con `SMTP_HOST` | Opcional | Armando |
+| `QUOTE_TO_EMAIL` | No | Con `SMTP_HOST` | Opcional | Armando |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | No (pública, **build**) | Obligatoria | Real (no la de prueba) | Armando |
+| `TURNSTILE_SECRET_KEY` | **Sí** | Obligatoria | Obligatoria (real) | Armando |
 | `UPSTASH_REDIS_REST_URL` | No | Muy recomendada | Opcional | Armando |
-| `UPSTASH_REDIS_REST_TOKEN` | Sí | Muy recomendada | Opcional | Armando |
+| `UPSTASH_REDIS_REST_TOKEN` | **Sí** | Muy recomendada | Opcional | Armando |
 
-Ninguna lleva `NEXT_PUBLIC_`. Después de cargarlas hay que **redeploy** para que la función las tome.
+\* "Obligatoria" en la práctica: técnicamente basta **un** canal (API, webhook o SMTP), pero el criterio de la tarjeta es que el lead entre a GHL por la API. Configuración recomendada en producción: **API + webhook + SMTP**.
 
-Comportamiento por entorno:
+Ningún secreto lleva `NEXT_PUBLIC_`. Comportamiento por entorno:
 
-- **Production** (`VERCEL_ENV=production`): sin las 3 de correo o sin `TURNSTILE_SECRET_KEY` real → 503 + log `[quote] MISCONFIGURED`. Sin `GHL_WEBHOOK_URL` → los correos salen, pero cada envío registra un error `CRM disabled in production`. Sin Upstash → funciona con límite en memoria y cada envío registra un error.
-- **Preview / local**: lo que falte se simula y la respuesta lleva `simulated: true` (la UI muestra una nota de "modo de prueba").
-
----
-
-## 5. Idempotencia (sin base de datos)
-
-- El navegador genera un UUID v4 por formulario y lo reutiliza en cada reintento (doble clic, reintento tras error, red lenta).
-- El servidor guarda el estado de cada clave en Upstash Redis si está configurado (`SET NX`, compartido entre instancias) o, si no, en memoria, con TTL de 24 h: `pending` mientras procesa, `done` al terminar. Si llega otra vez una clave `done` responde 200 `duplicate: true` sin enviar nada; si está `pending` responde 409; si el envío falló, la libera para permitir el reintento.
-- Límite sin Upstash: la memoria es por instancia de la función de Vercel (best effort). La segunda red de seguridad es la idempotencia de Resend (24 h, global), que evita correos duplicados aunque el reintento caiga en otra instancia. El webhook de GHL no tiene idempotencia propia: en el peor caso (reintento en otra instancia tras una respuesta perdida) GHL recibiría el mismo `reference` dos veces; el workflow de "Create/Update Contact" deduplica por email/teléfono.
+- **Production / staging** (`APP_ENV`): sin ningún canal o sin `TURNSTILE_SECRET_KEY` real → 503 + log `[quote] MISCONFIGURED` (solo nombres de variables). Sin SMTP → funciona, pero cada envío registra el error "SMTP backup not configured". Sin GHL → solo correo, con error en cada envío. Sin Upstash → límite en memoria y error en cada envío.
+- **Local** (sin `APP_ENV`): sin canales todo se simula (`simulated: true`, la UI muestra "Modo de prueba"); Turnstile usa las claves de prueba de Cloudflare.
 
 ---
 
-## 5b. Antispam
+## 6. Antispam y defensas
 
 | Capa | Dónde | Qué hace | Si falta la cuenta |
 | --- | --- | --- | --- |
-| Cloudflare Turnstile | `cotizar/TurnstileWidget.tsx` + `lib/quote/turnstile.ts` | Widget "Managed" (oscuro, en español, `action=quote`). El script solo se carga en `/cotizar`. El servidor valida el token con `siteverify` (timeout 5 s), exige `action=quote` exacta (un token sin `action` o de otra se rechaza; solo se omite con la clave de prueba, que no devuelve `action`), en producción exige `hostname` = `www.d1sruptivos.com` o `d1sruptivos.com`, y los tokens son de un solo uso (la UI pide uno nuevo tras cada error). | Local/Preview sin proveedores: claves de prueba oficiales de Cloudflare (siempre pasan; el widget muestra "Solo para pruebas"). Producción: **falla cerrado** (503). Cualquier deploy de Vercel (p. ej. Preview) con Resend o GHL configurados y sin secreto real: también 503 (si no, la URL de preview sería un relay abierto). |
-| Honeypot | Campo `website` en `QuoteForm.tsx` | Fuera de pantalla, `aria-hidden`, `tabIndex=-1`, `autocomplete=off`. Si llega con texto → 400 genérico. | — |
-| Tiempo mínimo | `elapsedMs` (medido en el navegador) | Menos de 3 s desde que cargó el formulario → 400 genérico. Es una señal débil (falsificable por un bot que haga POST directo); el filtro fuerte es Turnstile. | — |
-| Rate limit | `lib/quote/rate-limit.ts` | 5 peticiones/hora por IP (ventana deslizante). La IP se guarda como hash SHA-256 truncado. 429 + `Retry-After`; la UI muestra un mensaje amable. | Sin Upstash: limitador en memoria por instancia. En producción sigue funcionando y registra un error en cada envío. Si Upstash falla o tarda > 2 s: **falla abierto** (permite) y registra error. |
-| Límite por destinatario | `lib/quote/confirmation-limit.ts` | Máximo 2 correos de confirmación por dirección (hash) cada 24 h, para que nadie use el formulario para bombardear un buzón ajeno. El lead se entrega igual; solo se omite la confirmación. | Sin Upstash: en memoria por instancia. Si Upstash falla: **falla cerrado** (no manda la confirmación). |
-| Contenido de la confirmación | `lib/quote/email.ts` (`firstNameOf`) | Solo incluye el primer nombre si parece un nombre (letras, apóstrofo, guion, inicial con punto; ≤ 24 caracteres). Si trae dígitos, `/`, `@`, `:`, `www` o algo tipo `dominio.com`, el saludo es genérico ("¡Gracias!"). Nunca incluye mensaje ni empresa. | — |
-| Tiempos máximos | `lib/quote/redis.ts`, `route.ts` | Upstash: 1.5 s por comando y 1 reintento. La función completa (incluido `after()`) tiene `maxDuration = 30` s, porque el SDK de Resend no tiene timeout propio. | — |
-
-**Decisión fail-closed / fail-open** (para revisión de `security-engineer`):
-
-- Sin Turnstile en producción → **cerrado** (503). Sin él, el endpoint sería un relay abierto que manda correos de confirmación desde nuestro dominio a cualquier dirección.
-- Sin Upstash en producción → **abierto con error ruidoso**. Turnstile ya bloquea a los bots; bloquear a todos los prospectos porque falta Redis costaría leads reales por una ganancia marginal. El limitador en memoria sigue limitando ráfagas que caen en la misma instancia.
-
-### Crear Turnstile (Pendiente humano)
-
-1. Cloudflare Dashboard (la cuenta no necesita tener el DNS en Cloudflare) → **Turnstile → Add widget**.
-2. Nombre `d1sruptivos-cotizar`; hostnames `www.d1sruptivos.com` y `d1sruptivos.com`; modo **Managed**; pre-clearance: No.
-3. Copiar **Site Key** → `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y **Secret Key** → `TURNSTILE_SECRET_KEY` (solo Production) y redeploy.
-4. Si se agrega una CSP en el futuro: permitir `https://challenges.cloudflare.com` en `script-src` y `frame-src`.
-
-### Crear Upstash (Pendiente humano)
-
-1. <https://console.upstash.com> → **Create Database** (Redis), región `us-east-1` (cerca de las funciones de Vercel), plan gratuito.
-2. En la pestaña **REST API** copiar `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` a Vercel (Production) y redeploy.
-3. Las claves usan el prefijo `d1s:quote:` (`rl` para el rate limit, `rc` para el límite de confirmaciones por destinatario, `idem` para la idempotencia).
+| Cloudflare Turnstile | `cotizar/TurnstileWidget.tsx` + `lib/quote/turnstile.ts` | Widget "Managed" (`action=quote`). El servidor valida el token con `siteverify` (5 s), exige `action=quote` y, en production/staging, `hostname` = `www.d1sruptivos.com` o `d1sruptivos.com`. Tokens de un solo uso. | Local: claves de prueba de Cloudflare. Production/staging: **falla cerrado** (503). |
+| Honeypot | Campo `website` | Oculto; si llega con texto → 400 genérico. | — |
+| Tiempo mínimo | `elapsedMs` | < 3 s → 400 genérico (señal débil; el filtro fuerte es Turnstile). | — |
+| Rate limit | `lib/quote/rate-limit.ts` | 5 peticiones/hora por IP (hash SHA-256 truncado). 429 + `Retry-After`. | Sin Upstash: memoria por instancia + error en cada envío. Si Upstash falla: **abierto** + error. |
+| IP del cliente | `getClientIp` | Lee `X-Real-IP` / `X-Forwarded-For`. | **TODO(infra)**: confirmar qué encabezado garantiza el proxy de Hostinger; hasta entonces la IP es falsificable allí (Turnstile sigue siendo la barrera). |
+| Correo de respaldo | `lib/quote/email.ts` | `Reply-To` revalidado (una sola dirección, sin espacios ni comas), asunto sin CR/LF ni caracteres de control (máx. 150), HTML escapado por React, sin acceso a archivos/URLs en nodemailer. Solo va al equipo, nunca al prospecto. | — |
+| Llamadas a GHL | `lib/quote/ghl-api.ts`, `crm.ts` | Timeout 4 s por llamada y 8 s para todo el camino crítico, `redirect: "error"`, un solo reintento solo en 429/5xx; los IDs de respuesta se validan antes de usarlos en rutas. | — |
+| Confirmación al prospecto | Workflow "Lead web" (GHL) | Máx. 1 por contacto cada 24 h (sección 3.6) y sin contenido del prospecto. | **Pendiente humano** (lo configura quien administre GHL). |
 
 ---
 
-## 6. Cómo probar los 3 envíos reales (criterio de la tarjeta)
+## 7. Logs: qué queda registrado
 
-Requisitos: dominio verificado en Resend y las 4 variables cargadas en **Production**, workflow de GHL publicado.
+Prefijo `[quote]`. Nunca se registra el email, teléfono ni mensaje completos: se usa la referencia (UUID), la inicial del nombre, la empresa, el email enmascarado (`q***@dominio.com`), los últimos 4 dígitos del teléfono, los servicios, el presupuesto, la longitud del mensaje y `utm_source`. Errores de proveedor: paso + código HTTP (p. ej. `GHL upsert_contact failed: HTTP 422 (...)`), con el mensaje de GHL recortado a 120 caracteres y con emails/teléfonos reemplazados por `[email]`/`[phone]`. Nunca el token ni la URL del webhook. Todo `error` llega a Sentry sin el resumen del lead (`docs/monitoreo.md`).
 
-1. Abrir `https://www.d1sruptivos.com/cotizar` en una ventana privada y enviar el formulario con un correo propio accesible (no `example.com`) y en el mensaje `PRUEBA - borrar`.
-2. Verificar:
-   - **Correo interno** en `QUOTE_TO_EMAIL`: llega con todos los datos; al darle "Responder" el destinatario es el correo del prospecto. Revisar que no cayó en spam.
-   - **CRM**: en GHL → Contacts aparece el contacto con los campos mapeados; en el workflow, **Execution Logs** muestra la ejecución.
-   - **Confirmación** en el correo de prueba: llega "Recibimos tu solicitud de cotización · D1SRUPTIVOS".
-3. Revisar en Vercel → Logs que la petición registró `[quote] quote delivered { email: true, crm: true }` y ningún error.
-4. En Resend → Emails deben verse los dos envíos con estado **Delivered**.
-5. Borrar el contacto de prueba en GHL.
+Eventos útiles: `lead delivered to GHL API`, `GHL API failed`, `GHL webhook failed`, `lead delivered ONLY by backup email (not in GHL)`, `delivery failed: lead NOT captured (502)`, `GHL custom fields missing in the sub-account`, `GHL follow-up failed (tags / note)`, `MISCONFIGURED`.
+
+---
+
+## 8. Atribución (UTMs, landing, referrer)
+
+- `web/src/app/cotizar/attribution.ts` guarda en **`sessionStorage`** (no cookies; se borra al cerrar la pestaña) el **primer contacto** de la sesión: `utm_source/medium/campaign/term/content`, `gclid`, `fbclid`, la **ruta** de la landing (sin query) y el referrer **externo** reducido a `origen + ruta` (sin query ni fragmento, que pueden llevar datos personales). Un referrer del propio sitio se descarta.
+- `web/src/app/cotizar/AttributionTracker.tsx` lo captura en la primera página que ve el visitante. **Hay que montarlo una vez en `web/src/app/layout.tsx`** (archivo de otro agente; lo agrega tech-lead):
+
+  ```tsx
+  import AttributionTracker from "@/app/cotizar/AttributionTracker";
+  // dentro de <body>:
+  <AttributionTracker />
+  ```
+
+  Sin esa línea funciona igual pero solo captura al llegar a `/cotizar` (se pierden las UTMs de una landing distinta, porque la navegación interna no conserva la query).
+- Solo se envía al servidor cuando el visitante manda el formulario. El servidor vuelve a limpiar todo (límites de longitud, caracteres permitidos) y un valor inválido se descarta sin rechazar el lead.
+- Legal: el aviso de privacidad debe mencionar que se guarda la fuente de la visita (UTMs, página de entrada y sitio de procedencia) junto con la solicitud. **Pendiente: abogado.**
+
+---
+
+## 9. Idempotencia y duplicados
+
+- El navegador genera un UUID v4 por formulario y lo reutiliza en cada reintento.
+- El servidor guarda el estado de la clave en Upstash Redis si está configurado (`SET NX`, compartido entre instancias) o en memoria: `pending` mientras procesa, `done` al terminar (24 h). Clave `done` → 200 `duplicate: true` sin tocar GHL; `pending` → 409; si la entrega falló, se libera para el reintento.
+- Segunda red (solo vía API): oportunidad abierta del mismo contacto creada hace < 24 h → se reutiliza (sección 3.4). Tercera: el upsert de GHL no duplica contactos.
+- Prefijos en Redis: `d1s:quote:rl` (rate limit) y `d1s:quote:idem` (idempotencia). El antiguo `d1s:quote:rc` (límite de confirmaciones) ya no se usa.
+
+---
+
+## 10. Los 3 envíos reales de prueba (criterio de la tarjeta)
+
+Requisitos: variables cargadas en **production**, campos y pipeline creados, workflow "Lead web" (y el de quitar tag) publicados, y si aplica el workflow del webhook.
+
+1. **Lead nuevo con UTMs.** Ventana privada → `https://www.d1sruptivos.com/?utm_source=prueba&utm_medium=qa&utm_campaign=lanzamiento` → navegar a Cotizar → enviar con un correo propio accesible y el mensaje `PRUEBA 1 - borrar`. Verificar:
+   - GHL → Contacts: contacto con nombre, empresa, teléfono, campos `servicio_de_interes`, `presupuesto`, `mensaje`, `utm_*`, `landing_page`; etiquetas `web`, `cotizar`, `utm:prueba`; una **nota** con la solicitud y la referencia.
+   - GHL → Opportunities: "Web · <empresa>" en **Nuevo lead web**, sin monto.
+   - Llega la **confirmación** al correo de prueba; el equipo recibe el **aviso interno**; existe la **tarea**.
+   - Log del servidor: `[quote] lead delivered to GHL API { contact: 'created', opportunity: 'created' }` y ningún error.
+2. **Mismo prospecto otra vez** (mismo email, mensaje `PRUEBA 2 - borrar`, otra pestaña privada). Verificar: **no** se crea otro contacto (se actualiza), se agrega otra nota, **no** se crea otra oportunidad (se reutiliza: log `opportunity: 'reused'`) y **no** llega otra confirmación.
+3. **Respaldo** (en **staging**, no en producción): poner un `GHL_PRIVATE_TOKEN` inválido, reiniciar, enviar `PRUEBA 3 - borrar`. Verificar: entra por el **webhook** (log `GHL API failed` + `lead delivered to GHL webhook`). Luego quitar también `GHL_WEBHOOK_URL`, reiniciar y enviar otra vez: llega el **correo de respaldo** al `QUOTE_TO_EMAIL` con el aviso amarillo y, al darle Responder, el destinatario es el prospecto. Restaurar las variables.
+
+Al final: borrar los contactos/oportunidades de prueba en GHL.
 
 Prueba local sin llaves (no envía nada):
 
@@ -206,15 +345,8 @@ Prueba local sin llaves (no envía nada):
 cd web
 npm run build && npm run start -- -p 3300
 curl -s -X POST http://localhost:3300/api/quote -H "Content-Type: application/json" \
-  -d '{"name":"Prueba","company":"QA","email":"qa@example.com","phone":"+52 81 0000 0000","services":["Desarrollo web"],"budget":"","message":"Hola","idempotencyKey":"3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e","turnstileToken":"XXXX.DUMMY.TOKEN.XXXX","website":"","elapsedMs":9000}'
+  -d '{"name":"Prueba","company":"QA","email":"qa@example.com","phone":"+52 81 0000 0000","services":["Desarrollo web"],"budget":"","message":"Hola","idempotencyKey":"3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e","turnstileToken":"XXXX.DUMMY.TOKEN.XXXX","website":"","elapsedMs":9000,"attribution":{"utmSource":"prueba","landingPage":"/"}}'
 # -> {"ok":true,"simulated":true}
-# (con "website":"spam" -> 400; sin turnstileToken -> 400; la 6.a petición en una hora -> 429)
 ```
 
-Tests automáticos: `npm run test:e2e` (incluye `e2e/quote-form.spec.ts` con el endpoint mockeado y `e2e/quote-api.spec.ts` contra el endpoint real en modo sin llaves). **No tengas llaves reales en `web/.env.local` al correr los tests.**
-
----
-
-## 7. Logs: qué queda registrado
-
-Prefijo `[quote]`. Nunca se registra el email, teléfono ni mensaje completos: se usa la referencia (UUID), la inicial del nombre, la empresa, el email enmascarado (`q***@dominio.com`), los últimos 4 dígitos del teléfono, los servicios, el presupuesto y la longitud del mensaje. Los errores de proveedor se registran como `nombre (código HTTP)`, sin cuerpos de respuesta.
+Tests automáticos (`npm run test:e2e`): `e2e/quote-ghl.spec.ts` prueba la cadena completa con servidores **falsos locales** de GHL, webhook y SMTP (payloads exactos, encabezados `Authorization`/`Version`, reintentos, fallback, 503, idempotencia, logs sin datos personales); `e2e/quote-api.spec.ts` prueba el endpoint real en modo sin llaves; `e2e/quote-form.spec.ts` la UI con el endpoint simulado. **No tengas llaves reales en `web/.env.local` al correr los tests.**
