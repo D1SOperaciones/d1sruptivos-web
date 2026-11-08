@@ -297,7 +297,7 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
         >
           ¡Cotización enviada!
         </h2>
-        <p className="mt-3 text-white/70">
+        <p className="mt-3 text-text-secondary">
           Gracias {form.name.trim().split(" ")[0]}, recibimos tu solicitud. Te
           contactaremos pronto para platicar sobre tu proyecto.
         </p>
@@ -386,15 +386,15 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
       </div>
 
       <fieldset aria-describedby={errors.services ? "quote-services-error" : undefined}>
-        <legend className="mb-3 text-sm font-medium text-white/80">
+        <legend className="mb-3 text-sm font-medium text-text/80">
           ¿Qué servicios te interesan?
         </legend>
         <div className="grid gap-3 sm:grid-cols-2">
           {serviceOptions.map((service) => (
             <label
               key={service}
-              className={`flex cursor-pointer items-center gap-3 rounded-xl border bg-white/[0.03] px-4 py-3 text-sm transition-colors hover:border-primary/60 ${
-                errors.services ? "border-red-400/60" : "border-white/35"
+              className={`flex cursor-pointer items-center gap-3 rounded-xl border bg-text/[0.03] px-4 py-3 text-sm transition-colors hover:border-primary/60 ${
+                errors.services ? "border-red-400/60" : "border-text/35"
               }`}
             >
               <input
@@ -514,7 +514,7 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
           Al enviar aceptas nuestro{" "}
           <Link
             href="/aviso-de-privacidad"
-            className="font-semibold text-white/80 underline underline-offset-2 transition-colors hover:text-white"
+            className="font-semibold text-text/80 underline underline-offset-2 transition-colors hover:text-white"
           >
             Aviso de privacidad
           </Link>
@@ -545,7 +545,7 @@ function Field({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-white/80">
+      <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-text/80">
         {label}
       </label>
       {children}
@@ -561,7 +561,7 @@ function Field({
 // Border white/35 = 3.2:1 against the page (WCAG 1.4.11); focus ring comes
 // from the global :focus-visible style.
 function inputClass(hasError: boolean) {
-  return `w-full rounded-xl border bg-white/[0.03] px-4 py-3 text-sm text-white placeholder:text-white/50 transition-colors focus:border-primary-on-dark ${
-    hasError ? "border-red-400" : "border-white/35"
+  return `w-full rounded-xl border bg-text/[0.03] px-4 py-3 text-sm text-text placeholder:text-text/50 transition-colors focus:border-primary-on-dark ${
+    hasError ? "border-red-400" : "border-text/35"
   }`;
 }

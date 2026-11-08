@@ -2,12 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import Enter from "./Enter";
 import ClientMarquee from "./ClientMarquee";
+import Icon from "./Icon";
 
 export default function Hero() {
   return (
-    <section className="relative overflow-hidden bg-bg-dark px-6 pt-24 pb-20 sm:pt-32">
-      {/* Layered background: grid + glow + giant watermark brain */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
+    <section className="relative overflow-hidden px-6 pt-24 pb-20 sm:pt-32">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
@@ -72,7 +71,7 @@ export default function Hero() {
         </Enter>
 
         <Enter delay={300}>
-          <p className="mt-6 max-w-xl text-balance text-lg text-white/70">
+          <p className="mt-6 max-w-xl text-balance text-lg text-text-secondary">
             En D1SRUPTIVOS creemos que las marcas con visión necesitan estrategias
             disruptivas para destacar en un mercado competitivo. Impulsamos tu
             negocio al éxito con soluciones creativas, medibles y hechas a tu
@@ -85,16 +84,18 @@ export default function Hero() {
             <Link
               href="/cotizar"
               data-whatsapp-avoid
-              className="glow-cta group rounded-full bg-primary px-8 py-3.5 text-sm font-semibold text-white hover:scale-105"
+              className="glow-cta group inline-flex items-center justify-center gap-1 rounded-full bg-primary px-8 py-3.5 text-sm font-semibold text-white hover:scale-105"
             >
               Cotiza tu proyecto
-              <span className="ml-1 inline-block transition-transform group-hover:translate-x-1">
-                →
-              </span>
+              <Icon
+                name="arrow_forward"
+                size={18}
+                className="transition-transform group-hover:translate-x-1"
+              />
             </Link>
             <a
               href="#portafolio"
-              className="rounded-full border border-white/20 px-8 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+              className="rounded-full border border-text/20 px-8 py-3.5 text-sm font-semibold text-text transition-colors hover:bg-text/10"
             >
               Ver portafolio
             </a>
@@ -102,7 +103,7 @@ export default function Hero() {
         </Enter>
 
         <Enter delay={460} className="w-full">
-          <p className="mt-16 text-xs font-semibold tracking-widest text-white/60 uppercase">
+          <p className="mt-16 text-xs font-semibold tracking-widest text-text/60 uppercase">
             Marcas que confían en nosotros
           </p>
           <ClientMarquee />

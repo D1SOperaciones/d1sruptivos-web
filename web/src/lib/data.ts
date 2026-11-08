@@ -64,7 +64,14 @@ export interface CaseStudy {
   /** Alt text for `image` on the case-study page (describes the photo). */
   imageAlt?: string;
   logo?: string;
-  logoForceWhite?: boolean;
+  /** Icon-only mark used in the home portfolio cards (white by default, `cardInk` on hover). Falls back to `logo`. */
+  cardLogo?: string;
+  /** Solid brand color the home portfolio card turns into on hover. */
+  cardColor?: string;
+  /** Logo color on the hovered portfolio card. */
+  cardInk?: string;
+  /** Show the logo in its original colors (instead of `cardInk`) on the hovered portfolio card. */
+  cardOriginalLogo?: boolean;
   /** Brand color used as the solid background of the case-study hero panel. */
   brandColor: string;
   /** How to recolor the logo specifically for that brand-color panel. */
@@ -83,6 +90,8 @@ export interface CaseStudy {
   clientSince?: number;
   /** Real live site of the client, linked near the CTA. */
   website?: string;
+  /** 16:10 mockup of the client's live site (desktop + mobile) shown in the case-study "web capture" frame. */
+  webShot?: string;
   /** Richer, free-form service chips for the detail page. Falls back to `tags`/`tagLabels` when absent. */
   detailServices?: string[];
   /** Highlighted numbers shown above the story/timeline. */
@@ -166,10 +175,14 @@ export const caseStudies: CaseStudy[] = [
     imageAlt: "Ramo de rosas rojas y rosadas de Sunflower Garden con un oso de peluche y una tarjeta de San Valentín",
     logo: "/clients/sunflower-garden/logo-full.svg",
     isotipo: "/clients/sunflower-garden/isotipo.svg",
+    cardLogo: "/clients/sunflower-garden/isotipo.svg",
+    cardColor: "#783348",
+    cardInk: "#FFFFEE",
     brandColor: "#FFFFEE",
     location: "Guadalajara, Jalisco — ZMG",
     clientSince: 2021,
     website: "https://sunflowergarden.mx/",
+    webShot: "/clients/sunflower-garden/web-mockup.webp",
     detailServices: [
       "Branding",
       "Website e-commerce",
@@ -235,6 +248,28 @@ export const caseStudies: CaseStudy[] = [
       "Hoy Sunflower Garden tiene una identidad consistente en cada punto de contacto digital, un flujo constante de pedidos a través de redes y una comunidad que reconoce su estilo a primera vista.",
   },
   {
+    slug: "cliniqup",
+    client: "CliniqUp",
+    industry: "Marketing médico",
+    description:
+      "Branding desde cero, manejo de redes sociales y landing page para atraer pacientes y médicos.",
+    tags: ["Ps", "Figma"],
+    image: "/clients/cliniqup/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Profesional de la salud con uniforme quirúrgico negro y estetoscopio al cuello",
+    logo: "/clients/cliniqup/logo.svg",
+    cardColor: "#103C34",
+    cardOriginalLogo: true,
+    brandColor: "#103C34",
+    headline: "Construyendo CliniqUp desde cero",
+    challenge:
+      "CliniqUp nació como un concepto de marketing médico sin marca ni presencia digital. El reto era construir una identidad confiable, capaz de conectar tanto con médicos como con pacientes.",
+    approach:
+      "Desarrollamos su branding desde cero, tomamos el manejo de sus redes sociales y diseñamos una landing page pensada para atraer tanto a médicos interesados en el servicio como a pacientes que buscan atención de calidad.",
+    outcome:
+      "Hoy CliniqUp tiene una marca sólida y una presencia digital lista para seguir creciendo dentro del sector salud.",
+  },
+  {
     slug: "romero-flower",
     client: "Romero Flower Shop",
     industry: "Floristería / e-commerce",
@@ -245,10 +280,15 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Mujer sonriente sosteniendo un ramo de lilis y flores amarillas de Romero Flower Shop",
     logo: "/clients/romero-flower/logo-full.png",
+    isotipo: "/clients/romero-flower/isotipo.png",
+    cardLogo: "/clients/romero-flower/isotipo.png",
+    cardColor: "#64262C",
+    cardInk: "#E6D6CF",
     brandColor: "#64262C",
     location: "Monterrey, Nuevo León",
     clientSince: 2024,
     website: "https://romeroflowershop.com/",
+    webShot: "/clients/romero-flower/web-mockup-v2.webp",
     stats: [
       {
         value: "$30k → $700k MXN",
@@ -298,6 +338,8 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Pueblo costero iluminado sobre un acantilado junto al mar al atardecer",
     logo: "/clients/mts-luxury-travels/logo.png",
+    cardColor: "#001A31",
+    cardOriginalLogo: true,
     brandColor: "#001A31",
     logoIsIsotipoOnly: true,
     extraImages: [
@@ -327,6 +369,9 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Producto rosa de MiLoveUp en una sesión fotográfica de catálogo",
     logo: "/clients/miloveup/logo-full.svg",
+    cardLogo: "/clients/miloveup/isotipo.png",
+    cardColor: "#10CFC9",
+    cardInk: "#FFFFFF",
     brandColor: "#FFFFFF",
     headline: "Confianza y diseño para MiLoveUp",
     challenge:
@@ -335,26 +380,6 @@ export const caseStudies: CaseStudy[] = [
       "Diseñamos y desarrollamos una plataforma de e-commerce enfocada en la experiencia de compra: navegación clara, fichas de producto cuidadas y un lenguaje visual que equilibra sensibilidad y modernidad.",
     outcome:
       "El resultado es un sitio que sus clientas describen como cercano y seguro, alineado con la propuesta de valor de la marca.",
-  },
-  {
-    slug: "cliniqup",
-    client: "CliniqUp",
-    industry: "Marketing médico",
-    description:
-      "Branding desde cero, manejo de redes sociales y landing page para atraer pacientes y médicos.",
-    tags: ["Ps", "Figma"],
-    image: "/clients/cliniqup/photo.jpg",
-    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
-    imageAlt: "Profesional de la salud con uniforme quirúrgico negro y estetoscopio al cuello",
-    logo: "/clients/cliniqup/logo.svg",
-    brandColor: "#103C34",
-    headline: "Construyendo CliniqUp desde cero",
-    challenge:
-      "CliniqUp nació como un concepto de marketing médico sin marca ni presencia digital. El reto era construir una identidad confiable, capaz de conectar tanto con médicos como con pacientes.",
-    approach:
-      "Desarrollamos su branding desde cero, tomamos el manejo de sus redes sociales y diseñamos una landing page pensada para atraer tanto a médicos interesados en el servicio como a pacientes que buscan atención de calidad.",
-    outcome:
-      "Hoy CliniqUp tiene una marca sólida y una presencia digital lista para seguir creciendo dentro del sector salud.",
   },
   {
     slug: "comexi",
@@ -367,6 +392,8 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Almacén con cajas de madera apiladas y un operador en un montacargas",
     logo: "/clients/comexi/logo-color.svg",
+    cardColor: "#303030",
+    cardOriginalLogo: true,
     brandColor: "#303030",
     location: "Monterrey, Nuevo León — COMEXI Latinoamericana",
     clientSince: 2025,
@@ -398,7 +425,9 @@ export const caseStudies: CaseStudy[] = [
     imageAlt: "Exhibidor de la tienda con pinzas, desarmadores, flexómetros y chalecos de seguridad",
     logo: "/clients/capital-ferretera/logo-full.svg",
     isotipo: "/clients/capital-ferretera/isotipo.svg",
-    logoForceWhite: true,
+    cardLogo: "/clients/capital-ferretera/isotipo.svg",
+    cardColor: "#2D3245",
+    cardOriginalLogo: true,
     brandColor: "#2D3245",
     brandLogoTreatment: "white",
     headline: "Capital Ferretera, ahora también en línea",

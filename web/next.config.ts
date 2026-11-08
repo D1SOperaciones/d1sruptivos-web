@@ -63,6 +63,8 @@ const nextConfig: NextConfig = {
     // capped at 2400 px by scripts/optimize-images.mjs. Encoding uses `sharp`
     // (explicit dependency: required by self-hosted image optimization).
     formats: ["image/avif", "image/webp"],
+    // Next 16 only serves allow-listed qualities; 90 keeps small UI text sharp in the portfolio web mockups.
+    qualities: [75, 90],
   },
 };
 

@@ -5,12 +5,14 @@ import { notFound } from "next/navigation";
 import Reveal from "@/components/Reveal";
 import Enter from "@/components/Enter";
 import Tag from "@/components/Tag";
-import PlaceholderPhoto from "@/components/PlaceholderPhoto";
 import StatBadge from "@/components/StatBadge";
-import ServiceChip from "@/components/ServiceChip";
+import ServicesSun from "@/components/ServicesSun";
+import ServicesWheel from "@/components/ServicesWheel";
+import WheelStage from "@/components/WheelStage";
 import CaseStudyTimeline from "@/components/CaseStudyTimeline";
 import DecorativeSvg from "@/components/DecorativeSvg";
 import ImpulsamosMarquee from "@/components/ImpulsamosMarquee";
+import Icon from "@/components/Icon";
 import { caseStudies, tagLabels } from "@/lib/data";
 import { readableTextOn } from "@/lib/contrast";
 import { caseStudyJsonLd, JsonLd } from "@/lib/json-ld";
@@ -19,15 +21,6 @@ import { buildPageMetadata, caseStudyDescription, caseStudyTitle } from "@/lib/s
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
-
-// `sizes` for each gallery layout (page padding px-6 = 48px in total).
-// Timeline aside: 1 col below lg; from lg, the 0.9fr column of a max-w-6xl
-// grid with gap-12 → (min(100vw - 48px, 1152px) - 48px) * 0.9 / 2.2.
-const SIZES_TIMELINE_ASIDE =
-  "(max-width: 1023px) calc(100vw - 48px), (max-width: 1199px) calc((100vw - 96px) * 0.41), 452px";
-const SIZES_STORY_ASIDE = "(max-width: 1023px) calc(100vw - 48px), 420px"; // max-w-5xl, 0.9fr col
-const SIZES_MORE_GRID =
-  "(max-width: 639px) calc(100vw - 48px), (max-width: 1071px) calc((100vw - 96px) / 3), 310px"; // 3 cols
 
 // All case studies are known at build time: unknown slugs return a 404
 // without rendering on demand.
@@ -61,16 +54,31 @@ export default async function CaseStudyPage({ params }: PageProps) {
   const next = caseStudies[(index + 1) % caseStudies.length];
   const extraImages = project.extraImages ?? [];
   const extraAlts = project.extraImageAlts ?? [];
-  const photoAlt = project.imageAlt ?? `Foto de ${project.client}`;
   const extraAlt = (i: number) => extraAlts[i] ?? `Foto de ${project.client}`;
   // Text on the brand panel adapts to the brand color (the color never changes).
   const panelTextColor = readableTextOn(project.brandColor);
+  const services = project.detailServices ?? project.tags.map((tag) => tagLabels[tag]);
+  const overlapTestimonial = Boolean(project.testimonial && project.webShot);
+  const testimonialCard = project.testimonial && (
+    <div className="relative mx-auto max-w-4xl rounded-2xl border border-border bg-card px-8 py-10 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)] sm:px-14">
+      <div aria-hidden="true" className="mb-4 flex justify-center gap-1 text-primary">
+        {Array.from({ length: 5 }).map((_, star) => (
+          <Icon key={star} name="star" size={18} filled />
+        ))}
+      </div>
+      <p className="text-lg italic text-text/80">
+        &ldquo;{project.testimonial.quote}&rdquo;
+      </p>
+      <p className="mt-4 text-sm font-semibold">{project.testimonial.author}</p>
+    </div>
+  );
 
   return (
     <>
       <JsonLd data={caseStudyJsonLd(project)} />
-      <section className="relative overflow-hidden bg-bg-dark px-6 pt-12 pb-16 sm:pt-16">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
+      <section
+        className={`relative overflow-hidden px-6 pt-12 sm:pt-16 ${project.isotipo ? "pb-6" : "pb-16"}`}
+      >
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"
@@ -87,17 +95,28 @@ export default async function CaseStudyPage({ params }: PageProps) {
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  "radial-gradient(50% 45% at 100% 100%, rgba(0,0,255,0.35) 0%, rgba(0,0,255,0) 70%)",
+                  "radial-gradient(50% 35% at 100% 68%, rgba(0,0,255,0.35) 0%, rgba(0,0,255,0) 70%)",
               }}
             />
             <div
               aria-hidden
-              className="pointer-events-none absolute top-1/2 right-0 h-[320px] w-[320px] -translate-y-1/2 translate-x-[42%] opacity-20 grayscale sm:h-[420px] sm:w-[420px] lg:h-[520px] lg:w-[520px]"
+              className="pointer-events-none absolute top-1/2 right-0 aspect-square h-[94%] max-h-[560px] -translate-y-1/2 translate-x-[42%] opacity-20 grayscale"
             >
-              {/* Decorative watermark: the client name is in the h1. Inlined
-                  (1-3 KB SVGs) instead of an <img>: no extra request and it
-                  is not the LCP image, so the hero text is the LCP. */}
-              <DecorativeSvg src={project.isotipo} className="absolute inset-0" />
+              {/* Decorative watermark: the client name is in the h1. SVGs are
+                  inlined (1-3 KB): no extra request and it is not the LCP
+                  image, so the hero text is the LCP. Raster marks (PNG) go
+                  through next/image. */}
+              {project.isotipo.endsWith(".svg") ? (
+                <DecorativeSvg src={project.isotipo} className="absolute inset-0" />
+              ) : (
+                <Image
+                  src={project.isotipo}
+                  alt=""
+                  fill
+                  sizes="(max-width: 639px) 320px, 560px"
+                  className="object-contain"
+                />
+              )}
             </div>
           </>
         )}
@@ -106,9 +125,10 @@ export default async function CaseStudyPage({ params }: PageProps) {
           <Enter>
             <Link
               href="/#portafolio"
-              className="inline-flex items-center gap-2 text-sm font-medium text-white/60 transition-colors hover:text-white"
+              className="inline-flex items-center gap-2 text-sm font-medium text-text/60 transition-colors hover:text-text"
             >
-              ← Volver al portafolio
+              <Icon name="arrow_back" size={18} />
+              Volver al portafolio
             </Link>
           </Enter>
 
@@ -119,7 +139,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
             <h1 className="mt-3 text-balance font-heading text-4xl leading-[1.05] font-bold uppercase sm:text-5xl md:text-6xl">
               {project.headline}
             </h1>
-            <p className="mt-5 max-w-2xl text-lg text-white/70">
+            <p className="mt-5 max-w-2xl text-lg text-text-secondary">
               {project.description}
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
@@ -129,10 +149,10 @@ export default async function CaseStudyPage({ params }: PageProps) {
             </div>
 
             {(project.location || project.website || project.clientSince) && (
-              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/60">
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-text/60">
                 {project.location && (
                   <span className="inline-flex items-center gap-1.5">
-                    <LocationPinIcon className="shrink-0 text-primary-on-dark" />
+                    <Icon name="location_on" size={18} className="text-primary-on-dark" />
                     {project.location}
                   </span>
                 )}
@@ -144,10 +164,10 @@ export default async function CaseStudyPage({ params }: PageProps) {
                     href={project.website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-primary-on-dark transition-colors hover:text-white"
+                    className="inline-flex items-center gap-1 font-semibold text-primary-on-dark transition-colors hover:text-text"
                   >
                     Visitar sitio real
-                    <span aria-hidden>↗</span>
+                    <Icon name="arrow_outward" size={18} />
                     <span className="sr-only">(se abre en una pestaña nueva)</span>
                   </a>
                 )}
@@ -160,7 +180,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
       {/* With an isotipo the hero carries the brand ("isotipo degradado"), so
           the full-logo brand panel is skipped. */}
       {!project.isotipo && (
-        <section className="bg-bg-dark px-6 pb-20">
+        <section className="px-6 pb-20">
           <Enter>
             <div
               className="relative mx-auto flex aspect-video max-w-5xl items-center justify-center overflow-hidden rounded-3xl"
@@ -196,169 +216,100 @@ export default async function CaseStudyPage({ params }: PageProps) {
         </section>
       )}
 
-      <section className="relative overflow-hidden bg-bg-light px-6 py-24 text-[#1a1a1a]">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid-invert" />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(40% 40% at 90% 10%, rgba(0,0,255,0.1) 0%, rgba(0,0,255,0) 70%)",
-          }}
-        />
-
-        {project.stats && (
-          <Reveal>
-            <div className="relative mx-auto mb-16 grid max-w-6xl gap-y-8 sm:grid-cols-3 sm:divide-x sm:divide-[#1a1a1a]/10">
-              {project.stats.map((stat) => (
-                <StatBadge
-                  key={stat.label}
-                  value={stat.value}
-                  label={stat.label}
-                  className="sm:px-8"
-                />
-              ))}
-            </div>
-          </Reveal>
-        )}
-
-        {project.timeline ? (
-          <div className="relative mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1.3fr_0.9fr] lg:items-start">
-            <div>
-              {/* Keeps the outline h1 > h2 > h3: the timeline stages are h3. */}
-              <h2 className="sr-only">Cómo lo hicimos</h2>
-              <CaseStudyTimeline stages={project.timeline} />
-            </div>
-
-            <div className="space-y-10 lg:sticky lg:top-28">
-              {project.image && (
-                <Reveal delay={80}>
-                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
-                    <Image
-                      src={project.image}
-                      alt={photoAlt}
-                      fill
-                      sizes={SIZES_TIMELINE_ASIDE}
-                      className="object-cover"
-                    />
-                  </div>
-                </Reveal>
-              )}
-              <Reveal delay={160}>
-                <PhotoOrPlaceholder
-                  src={extraImages[0]}
-                  alt={extraAlt(0)}
-                  label={`foto real de ${project.client} — 2`}
-                  sizes={SIZES_TIMELINE_ASIDE}
-                />
-              </Reveal>
-            </div>
-          </div>
-        ) : (
-          <div className="relative mx-auto grid max-w-5xl gap-12 lg:grid-cols-[1.1fr_0.9fr]">
-            <div className="space-y-10">
+      <section className="relative overflow-x-clip px-6 pt-8 pb-24">
+        <div className="relative lg:min-h-[700px]">
+          <div className="relative mx-auto max-w-7xl lg:pr-[330px] xl:pr-[460px]">
+            {project.stats && (
               <Reveal>
-                <StoryBlock label="El reto" text={project.challenge} />
+                <div className="mb-16 grid gap-y-8 sm:grid-cols-3 sm:divide-x sm:divide-border">
+                  {project.stats.map((stat) => (
+                    <StatBadge
+                      key={stat.label}
+                      value={stat.value}
+                      label={stat.label}
+                      className="sm:px-6"
+                    />
+                  ))}
+                </div>
               </Reveal>
-              <Reveal delay={80}>
-                <StoryBlock label="Qué hicimos" text={project.approach} />
-              </Reveal>
-              <Reveal delay={160}>
-                <StoryBlock label="El resultado hoy" text={project.outcome} />
-              </Reveal>
+            )}
+
+            <div className="max-w-[560px]">
+              {project.timeline ? (
+                <>
+                  {/* Keeps the outline h1 > h2 > h3: the timeline stages are h3. */}
+                  <h2 className="sr-only">Cómo lo hicimos</h2>
+                  <CaseStudyTimeline stages={project.timeline} />
+                </>
+              ) : (
+                <div className="space-y-10">
+                  <Reveal>
+                    <StoryBlock label="El reto" text={project.challenge} />
+                  </Reveal>
+                  <Reveal delay={80}>
+                    <StoryBlock label="Qué hicimos" text={project.approach} />
+                  </Reveal>
+                  <Reveal delay={160}>
+                    <StoryBlock label="El resultado hoy" text={project.outcome} />
+                  </Reveal>
+                </div>
+              )}
             </div>
 
-            <div className="space-y-6">
-              <Reveal delay={120}>
-                {project.image ? (
-                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
-                    <Image
-                      src={project.image}
-                      alt={photoAlt}
-                      fill
-                      sizes={SIZES_STORY_ASIDE}
-                      className="object-cover"
-                    />
-                  </div>
-                ) : (
-                  <PlaceholderPhoto label={`foto real de ${project.client} — 1`} />
-                )}
-              </Reveal>
-              <Reveal delay={200}>
-                <PhotoOrPlaceholder
-                  src={extraImages[0]}
-                  alt={extraAlt(0)}
-                  label={`foto real de ${project.client} — 2`}
-                  sizes={SIZES_STORY_ASIDE}
-                />
-              </Reveal>
+            <h2 className="sr-only">Servicios en este proyecto</h2>
+            <ul className="sr-only">
+              {services.map((label) => (
+                <li key={label}>{label}</li>
+              ))}
+            </ul>
+
+            <div aria-hidden className="mt-16 lg:hidden">
+              <ServicesSun title="Servicios en este proyecto" services={services} />
             </div>
           </div>
-        )}
-      </section>
 
-      <section className="relative overflow-hidden bg-bg-dark px-6 py-20">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
-        <div className="relative mx-auto max-w-5xl">
-          <Reveal>
-            <h2 className="font-heading text-2xl font-bold uppercase tracking-tight sm:text-3xl">
-              Servicios en este proyecto
-            </h2>
-          </Reveal>
-          <div className="mt-8 flex flex-wrap gap-3">
-            {(project.detailServices ?? project.tags.map((tag) => tagLabels[tag])).map(
-              (label, i) => (
-                <Reveal key={label} delay={(i % 4) * 80}>
-                  <ServiceChip label={label} />
-                </Reveal>
-              )
+          <WheelStage>
+            <ServicesWheel services={services} />
+          </WheelStage>
+        </div>
+
+        {(extraImages.some(Boolean) || project.website) && (
+          <div className="mx-auto mt-20 max-w-4xl space-y-10">
+            {extraImages.some(Boolean) && (
+              <div className="flex flex-wrap items-center justify-center gap-10">
+                {extraImages.map((src, i) =>
+                  src ? (
+                    <Reveal key={src} className="w-full sm:w-[calc(50%-1.25rem)]">
+                      <ExtraImage src={src} alt={extraAlt(i)} />
+                    </Reveal>
+                  ) : null,
+                )}
+              </div>
+            )}
+            {project.website && (
+              <Reveal>
+                <WebShot src={project.webShot} client={project.client} />
+              </Reveal>
             )}
           </div>
+        )}
 
-          <Reveal delay={160} className="mt-14">
-            <p className="mb-6 text-sm font-semibold tracking-widest text-white/50 uppercase">
-              Más de {project.client}
-            </p>
-            <div className="grid gap-6 sm:grid-cols-3">
-              <PhotoOrPlaceholder
-                src={extraImages[1]}
-                alt={extraAlt(1)}
-                label={`${project.client} — 3`}
-                sizes={SIZES_MORE_GRID}
-              />
-              <PhotoOrPlaceholder
-                src={extraImages[2]}
-                alt={extraAlt(2)}
-                label={`${project.client} — 4`}
-                sizes={SIZES_MORE_GRID}
-              />
-              <PlaceholderPhoto label={`${project.client} — 5`} />
-            </div>
-          </Reveal>
-        </div>
+        {overlapTestimonial && (
+          <div className="relative z-10 mx-auto max-w-4xl px-4 sm:px-0">
+            <Reveal delay={120} className="-mt-[7.5%] sm:-ml-4 sm:w-[64%] xl:-ml-10">
+              {testimonialCard}
+            </Reveal>
+          </div>
+        )}
       </section>
 
-      {project.testimonial && (
-        <section className="relative overflow-hidden bg-bg-light px-6 py-20 text-[#1a1a1a]">
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid-invert" />
-          <Reveal>
-            <div className="relative mx-auto max-w-2xl rounded-2xl bg-white/70 p-8 text-center">
-              <div aria-hidden="true" className="mb-4 flex justify-center gap-1 text-primary">
-                {Array.from({ length: 5 }).map((_, star) => (
-                  <StarIcon key={star} />
-                ))}
-              </div>
-              <p className="text-lg italic text-[#1a1a1a]/80">
-                &ldquo;{project.testimonial.quote}&rdquo;
-              </p>
-              <p className="mt-4 text-sm font-semibold">{project.testimonial.author}</p>
-            </div>
-          </Reveal>
+      {project.testimonial && !overlapTestimonial && (
+        <section className="relative px-6 py-20">
+          <Reveal>{testimonialCard}</Reveal>
         </section>
       )}
 
       <section className="gradient-closing relative overflow-hidden px-6 py-24">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
         <div className="relative mx-auto max-w-2xl text-center">
           <Reveal>
             <p className="text-balance font-heading text-2xl font-bold uppercase tracking-tight sm:text-3xl">
@@ -377,20 +328,20 @@ export default async function CaseStudyPage({ params }: PageProps) {
         </div>
       </section>
 
-      <nav aria-label="Más casos de éxito" className="border-t border-white/10 bg-bg-dark px-6 py-8">
+      <nav aria-label="Más casos de éxito" className="border-t border-border bg-page px-6 py-8">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 text-sm">
           <Link
             href={`/portafolio/${prev.slug}`}
-            className="flex flex-col text-white/60 transition-colors hover:text-white"
+            className="flex flex-col text-text/60 transition-colors hover:text-text"
           >
-            <span className="text-xs text-white/60 uppercase">Anterior</span>
+            <span className="text-xs text-text/60 uppercase">Anterior</span>
             {prev.client}
           </Link>
           <Link
             href={`/portafolio/${next.slug}`}
-            className="flex flex-col text-right text-white/60 transition-colors hover:text-white"
+            className="flex flex-col text-right text-text/60 transition-colors hover:text-text"
           >
-            <span className="text-xs text-white/60 uppercase">Siguiente</span>
+            <span className="text-xs text-text/60 uppercase">Siguiente</span>
             {next.client}
           </Link>
         </div>
@@ -401,29 +352,49 @@ export default async function CaseStudyPage({ params }: PageProps) {
   );
 }
 
-function PhotoOrPlaceholder({
-  src,
-  alt,
-  label,
-  sizes,
-}: {
-  src?: string;
-  alt: string;
-  label: string;
-  /** Rendered width of the slot (see the SIZES_* constants). */
-  sizes: string;
-}) {
-  if (!src) return <PlaceholderPhoto label={label} />;
-
+function ExtraImage({ src, alt }: { src: string; alt: string }) {
   return (
-    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        sizes={sizes}
-        className="object-contain"
-      />
+    <Image
+      src={src}
+      alt={alt}
+      width={1200}
+      height={1200}
+      sizes="(max-width: 1280px) 100vw, 600px"
+      className="mx-auto h-auto max-h-[420px] w-auto max-w-full"
+    />
+  );
+}
+
+function WebShot({ src, client }: { src?: string; client: string }) {
+  return (
+    <div
+      className={`overflow-hidden rounded-2xl border ${
+        src
+          ? "border-border bg-page shadow-[0_40px_120px_-40px_rgba(0,0,255,0.45)]"
+          : "border-dashed border-text/20"
+      }`}
+    >
+      <div className="flex items-center gap-1.5 border-b border-border px-4 py-3">
+        <span className="h-2.5 w-2.5 rounded-full bg-text/20" />
+        <span className="h-2.5 w-2.5 rounded-full bg-text/20" />
+        <span className="h-2.5 w-2.5 rounded-full bg-text/20" />
+      </div>
+      {src ? (
+        <Image
+          src={src}
+          alt={`Sitio web de ${client} en computadora y celular`}
+          width={1920}
+          height={1200}
+          sizes="(max-width: 896px) 100vw, 896px"
+          quality={90}
+          className="block aspect-[16/10] h-auto w-full"
+        />
+      ) : (
+        // TODO(contenido): replace with the real website screenshot for each client.
+        <div className="flex aspect-[16/10] items-center justify-center px-6 text-center text-sm font-semibold tracking-widest text-text/40 uppercase">
+          Captura de la web
+        </div>
+      )}
     </div>
   );
 }
@@ -435,34 +406,7 @@ function StoryBlock({ label, text }: { label: string; text: string }) {
       <h2 className="font-heading text-xl font-bold uppercase tracking-tight">
         {label}
       </h2>
-      <p className="mt-3 text-base text-[#1a1a1a]/75">{text}</p>
+      <p className="mt-3 text-base text-text-secondary">{text}</p>
     </div>
-  );
-}
-
-function LocationPinIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M20 10.5c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z" />
-      <circle cx="12" cy="10.5" r="2.6" />
-    </svg>
-  );
-}
-
-function StarIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" />
-    </svg>
   );
 }

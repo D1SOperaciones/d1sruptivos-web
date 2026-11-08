@@ -63,7 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Must stay first: Consent Mode v2 defaults before any tag. */}
         <ConsentModeDefault />
       </head>
-      <body className="flex min-h-full flex-col bg-bg-dark text-white">
+      <body className="flex min-h-full flex-col bg-page text-text">
         {/* First focusable element of every page (WCAG 2.4.1 Bypass Blocks). */}
         <a
           href="#contenido"

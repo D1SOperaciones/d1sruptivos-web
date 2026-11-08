@@ -13,7 +13,7 @@ export default function PlaceholderAvatar({
 }: PlaceholderAvatarProps) {
   return (
     <div
-      className={`relative aspect-square w-full overflow-hidden rounded-2xl border border-dashed border-white/15 bg-[#242424] ${className}`}
+      className={`relative aspect-square w-full overflow-hidden rounded-2xl border border-dashed border-text/15 bg-card ${className}`}
     >
       {photo ? (
         <Image
@@ -24,7 +24,7 @@ export default function PlaceholderAvatar({
           className="object-cover"
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-white/60">
+        <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-text/60">
           [PLACEHOLDER: foto]
         </div>
       )}

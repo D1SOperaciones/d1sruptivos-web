@@ -3,7 +3,10 @@ import Link from "next/link";
 import { caseStudies } from "@/lib/data";
 import MarqueeToggle from "./MarqueeToggle";
 
-const clients = caseStudies.filter((c) => c.logo);
+// Brands with an isotipo show only the icon; the rest show their logo.
+const clients = caseStudies
+  .map((c) => ({ ...c, mark: c.cardLogo ?? c.logo }))
+  .filter((c) => c.mark);
 
 /*
  * Accessibility:
@@ -36,14 +39,18 @@ export default function ClientMarquee() {
                   tabIndex={isClone ? -1 : undefined}
                   className="group flex items-center gap-3"
                 >
-                  <span className="relative block h-7 w-[110px] shrink-0 sm:h-8 sm:w-[130px]">
+                  <span
+                    className={`relative block shrink-0 ${
+                      client.cardLogo ? "h-10 sm:h-11" : "h-7 sm:h-8"
+                    }`}
+                  >
                     <Image
-                      src={client.logo!}
+                      src={client.mark!}
                       alt=""
-                      fill
-                      sizes="130px"
-                      unoptimized={client.logo!.endsWith(".svg")}
-                      className="object-contain object-left opacity-50 brightness-0 invert transition-opacity duration-200 group-hover:opacity-0"
+                      width={200}
+                      height={50}
+                      unoptimized={client.mark!.endsWith(".svg")}
+                      className="h-full w-auto opacity-50 brightness-0 invert transition-opacity duration-200 group-hover:opacity-0"
                     />
                     {/* Brand-blue hover layer. The mask file is only applied on
                         devices that can hover (see .logo-hover-mask): phones never
@@ -53,11 +60,11 @@ export default function ClientMarquee() {
                       aria-hidden
                       className="logo-hover-mask absolute inset-0 bg-primary opacity-0 transition-opacity duration-200 group-hover:opacity-100"
                       style={{
-                        ["--logo-mask" as string]: `url(${client.logo})`,
+                        ["--logo-mask" as string]: `url(${client.mark})`,
                         WebkitMaskRepeat: "no-repeat",
                         maskRepeat: "no-repeat",
-                        WebkitMaskPosition: "left center",
-                        maskPosition: "left center",
+                        WebkitMaskPosition: "center",
+                        maskPosition: "center",
                         WebkitMaskSize: "contain",
                         maskSize: "contain",
                       }}
@@ -65,7 +72,7 @@ export default function ClientMarquee() {
                   </span>
 
                   {client.logoIsIsotipoOnly ? (
-                    <span className="font-heading text-sm font-bold tracking-wide whitespace-nowrap text-white/60 uppercase transition-colors duration-200 group-hover:text-primary-on-dark">
+                    <span className="font-heading text-sm font-bold tracking-wide whitespace-nowrap text-text/60 uppercase transition-colors duration-200 group-hover:text-primary-on-dark">
                       {client.client}
                     </span>
                   ) : (

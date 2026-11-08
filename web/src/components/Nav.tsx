@@ -53,7 +53,7 @@ export default function Nav() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-bg-dark/90 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-border bg-page/90 backdrop-blur">
       <nav aria-label="Principal">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link
@@ -74,7 +74,7 @@ export default function Nav() {
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="text-sm font-medium text-white/80 transition-colors hover:text-white"
+                  className="text-sm font-medium text-text/80 transition-colors hover:text-text"
                 >
                   {link.label}
                 </Link>
@@ -99,23 +99,23 @@ export default function Nav() {
             className="-mr-2 flex h-11 w-11 flex-col items-center justify-center gap-1.5 rounded-full md:hidden"
             onClick={() => setOpen((v) => !v)}
           >
-            <span aria-hidden="true" className={`h-0.5 w-6 bg-white transition-transform motion-reduce:transition-none ${open ? "translate-y-2 rotate-45" : ""}`} />
-            <span aria-hidden="true" className={`h-0.5 w-6 bg-white transition-opacity motion-reduce:transition-none ${open ? "opacity-0" : ""}`} />
-            <span aria-hidden="true" className={`h-0.5 w-6 bg-white transition-transform motion-reduce:transition-none ${open ? "-translate-y-2 -rotate-45" : ""}`} />
+            <span aria-hidden="true" className={`h-0.5 w-6 bg-text transition-transform motion-reduce:transition-none ${open ? "translate-y-2 rotate-45" : ""}`} />
+            <span aria-hidden="true" className={`h-0.5 w-6 bg-text transition-opacity motion-reduce:transition-none ${open ? "opacity-0" : ""}`} />
+            <span aria-hidden="true" className={`h-0.5 w-6 bg-text transition-transform motion-reduce:transition-none ${open ? "-translate-y-2 -rotate-45" : ""}`} />
           </button>
         </div>
 
         <div
           id={MOBILE_MENU_ID}
           hidden={!open}
-          className="border-t border-white/10 px-6 py-4 md:hidden"
+          className="border-t border-border px-6 py-4 md:hidden"
         >
           <ul className="flex flex-col gap-1">
             {links.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="block rounded-lg py-2.5 text-sm font-medium text-white/80"
+                  className="block rounded-lg py-2.5 text-sm font-medium text-text/80"
                   onClick={() => setOpen(false)}
                 >
                   {link.label}

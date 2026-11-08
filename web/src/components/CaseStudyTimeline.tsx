@@ -6,7 +6,7 @@ export default function CaseStudyTimeline({ stages }: { stages: TimelineStage[] 
     <div className="relative">
       <div
         aria-hidden
-        className="absolute top-2 bottom-2 left-[15px] w-px bg-[#1a1a1a]/15 sm:left-[19px]"
+        className="absolute top-2 bottom-2 left-[15px] w-px bg-text/15 sm:left-[19px]"
       />
 
       <div className="space-y-10">
@@ -20,10 +20,10 @@ export default function CaseStudyTimeline({ stages }: { stages: TimelineStage[] 
               <h3 className="font-heading text-lg font-bold uppercase tracking-tight sm:text-xl">
                 {stage.title}
               </h3>
-              <p className="mt-2 border-l-2 border-primary pl-4 text-base font-semibold text-[#1a1a1a]">
+              <p className="mt-2 border-l-2 border-primary pl-4 text-base font-semibold text-text">
                 {stage.highlight}
               </p>
-              <p className="mt-3 text-base text-[#1a1a1a]/75">{stage.body}</p>
+              <p className="mt-3 text-base text-text-secondary">{stage.body}</p>
             </div>
           </Reveal>
         ))}

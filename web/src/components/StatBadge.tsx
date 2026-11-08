@@ -12,10 +12,10 @@ export default function StatBadge({ value, label, className = "" }: StatBadgePro
   return (
     <div className={`text-center ${className}`}>
       <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-primary" />
-      <div className="font-heading text-4xl font-bold text-primary sm:text-5xl">
+      <div className="font-heading text-4xl font-bold text-text sm:text-5xl">
         {value}
       </div>
-      <p className="mt-2 text-sm text-[#1a1a1a]/70">{label}</p>
+      <p className="mt-2 text-sm text-text/70">{label}</p>
     </div>
   );
 }

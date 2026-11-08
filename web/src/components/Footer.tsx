@@ -23,7 +23,7 @@ const legalLinks = [
 
 export default function Footer() {
   return (
-    <footer className="relative overflow-hidden rounded-tr-[80px] bg-bg-dark sm:rounded-tr-[160px] lg:rounded-tr-[280px]">
+    <footer className="relative overflow-hidden rounded-tr-[80px] bg-page sm:rounded-tr-[160px] lg:rounded-tr-[280px]">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
 
       <div className="relative mx-auto max-w-6xl px-6 pt-16 pb-10 sm:pt-20">
@@ -34,25 +34,25 @@ export default function Footer() {
 
         <div className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <h3 className="mb-4 text-sm font-semibold tracking-wide text-white/50 uppercase">
+            <h3 className="mb-4 text-sm font-semibold tracking-wide text-text-tertiary uppercase">
               Ubicación
             </h3>
-            <div className="flex items-start gap-3 text-sm text-white/70">
+            <div className="flex items-start gap-3 text-sm text-text-secondary">
               <MapPinIcon className="mt-0.5 shrink-0 text-primary" />
               <span>{LOCATION_LABEL}</span>
             </div>
           </div>
 
           <div>
-            <h3 className="mb-4 text-sm font-semibold tracking-wide text-white/50 uppercase">
+            <h3 className="mb-4 text-sm font-semibold tracking-wide text-text-tertiary uppercase">
               Contacto
             </h3>
-            <ul className="space-y-3 text-sm text-white/70">
+            <ul className="space-y-3 text-sm text-text-secondary">
               <li className="flex items-center gap-3">
                 <MailIcon className="shrink-0 text-primary" />
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
-                  className="transition-colors hover:text-white"
+                  className="transition-colors hover:text-text"
                 >
                   {CONTACT_EMAIL}
                 </a>
@@ -61,7 +61,7 @@ export default function Footer() {
                 <PhoneIcon className="shrink-0 text-primary" />
                 <a
                   href={`tel:${CONTACT_PHONE.replace(/\s/g, "")}`}
-                  className="transition-colors hover:text-white"
+                  className="transition-colors hover:text-text"
                 >
                   {CONTACT_PHONE}
                 </a>
@@ -70,19 +70,19 @@ export default function Footer() {
           </div>
 
           <div>
-            <h3 className="mb-4 text-sm font-semibold tracking-wide text-white/50 uppercase">
+            <h3 className="mb-4 text-sm font-semibold tracking-wide text-text-tertiary uppercase">
               Navegación
             </h3>
-            <ul className="space-y-2 text-sm text-white/70">
+            <ul className="space-y-2 text-sm text-text-secondary">
               {navLinks.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="transition-colors hover:text-white">
+                  <Link href={link.href} className="transition-colors hover:text-text">
                     {link.label}
                   </Link>
                 </li>
               ))}
               <li>
-                <Link href="/cotizar" className="transition-colors hover:text-white">
+                <Link href="/cotizar" className="transition-colors hover:text-text">
                   Cotizar
                 </Link>
               </li>
@@ -96,7 +96,7 @@ export default function Footer() {
                 D1SRUPTIVOS
               </span>
             </div>
-            <p className="text-sm text-white/60">Te impulsamos al éxito.</p>
+            <p className="text-sm text-text/60">Te impulsamos al éxito.</p>
 
             <Link
               href="/cotizar"
@@ -112,7 +112,7 @@ export default function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/70 transition-colors hover:border-primary hover:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-text/15 text-text-secondary transition-colors hover:border-primary hover:text-text"
               >
                 <InstagramIcon />
               </a>
@@ -121,7 +121,7 @@ export default function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/70 transition-colors hover:border-primary hover:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-text/15 text-text-secondary transition-colors hover:border-primary hover:text-text"
               >
                 <FacebookIcon />
               </a>
@@ -130,7 +130,7 @@ export default function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Behance"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/70 transition-colors hover:border-primary hover:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-text/15 text-text-secondary transition-colors hover:border-primary hover:text-text"
               >
                 <BehanceIcon />
               </a>
@@ -138,7 +138,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col items-center gap-3 border-t border-white/10 pt-6 text-center text-xs text-white/60 sm:flex-row sm:justify-between sm:text-left">
+        <div className="mt-14 flex flex-col items-center gap-3 border-t border-border pt-6 text-center text-xs text-text/60 sm:flex-row sm:justify-between sm:text-left">
           <p>
             Todos los derechos reservados a{" "}
             <span className="font-semibold text-primary-on-dark">D1SRUPTIVOS</span>.{" "}
@@ -147,13 +147,13 @@ export default function Footer() {
           <ul data-whatsapp-avoid className="flex flex-wrap justify-center gap-x-5 gap-y-2">
             {legalLinks.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="transition-colors hover:text-white">
+                <Link href={link.href} className="transition-colors hover:text-text">
                   {link.label}
                 </Link>
               </li>
             ))}
             <li>
-              <CookiePreferencesButton className="cursor-pointer transition-colors hover:text-white" />
+              <CookiePreferencesButton className="cursor-pointer transition-colors hover:text-text" />
             </li>
           </ul>
         </div>
