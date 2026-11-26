@@ -1,4 +1,3 @@
-import Reveal from "./Reveal";
 import ServiceIcon from "./ServiceIcon";
 
 const CENTER = 50;
@@ -72,16 +71,14 @@ export default function ServicesSun({ title, services }: { title: string; servic
                 transform: right ? "translate(-16px, -50%)" : "translate(calc(-100% + 16px), -50%)",
               }}
             >
-              <Reveal delay={i * 70}>
-                <div
-                  className={`flex w-max max-w-[170px] items-center gap-3 ${
-                    right ? "" : "flex-row-reverse text-right"
-                  }`}
-                >
-                  <ServiceIcon label={label} />
-                  <span className="text-sm leading-snug font-semibold text-text/90">{label}</span>
-                </div>
-              </Reveal>
+              <div
+                className={`flex w-max max-w-[170px] items-center gap-3 ${
+                  right ? "" : "flex-row-reverse text-right"
+                }`}
+              >
+                <ServiceIcon label={label} />
+                <span className="text-sm leading-snug font-semibold text-text/90">{label}</span>
+              </div>
             </div>
           );
         })}

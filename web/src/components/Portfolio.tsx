@@ -7,7 +7,7 @@ import Icon from "./Icon";
 
 export default function Portfolio() {
   return (
-    <section id="portafolio" className="relative px-6 py-24">
+    <section id="portafolio" className="relative overflow-x-clip px-6 py-24">
       <div className="relative mx-auto max-w-6xl">
         <Reveal>
           <h2 className="text-center font-heading text-4xl font-bold uppercase tracking-tight sm:text-5xl md:text-6xl">

@@ -88,7 +88,7 @@ Leyenda: ✅ verificado con evidencia · ❌ falla / bloqueante · ⏳ Pendiente
 | Página | Hallazgo | Clasificación | Justificación |
 | --- | --- | --- | --- |
 | `/equipo` | 6 × `[PLACEHOLDER: foto]` (`PlaceholderAvatar.tsx:28`), `Alejo [APELLIDO PENDIENTE]` (`data.ts:120`) y **6 frases entrecomilladas inventadas** atribuidas a cada integrante (`data.ts:122-152`, `// TODO(contenido): frase inventada, validar con el integrante`). Página enlazada desde Nav y Footer e indexable (canonical propio; fuera del sitemap). | ❌ **Bloqueante** (contenido) | Huecos visibles y citas no validadas con nombre y apellido. Cherno enviará pronto las fotos; sigue siendo bloqueante de contenido, no de código. |
-| Los 7 casos `/portafolio/*` | 4 recuadros `[PLACEHOLDER: …]` por caso (2 en MTS Luxury Travels): 26 en total (`PortfolioMedia.tsx:33`, `PlaceholderPhoto.tsx:11` vía `portafolio/[slug]/page.tsx:257-344`). | ❌ **Bloqueante** (contenido) | Huecos de galería visibles. Cherno enviará las imágenes. |
+| Los 7 casos `/portafolio/*` | 4 recuadros `[PLACEHOLDER: …]` por caso (2 en MTS Luxury Travels): 26 en total (`PortfolioMedia.tsx:33`, `PlaceholderPhoto.tsx:11` vía `portafolio/[slug]/page.tsx:257-344`). | ✅ **Resuelto** (rediseño `feat/web-redesign-on-fase-6`) | Los recuadros de relleno se eliminaron: cada caso muestra solo imágenes reales (la foto del cliente deja de repetirse junto a la historia; MTS conserva sus mockups; los casos con `website` llevan la mockup web o, mientras falte, un marco "Captura de la web" sin texto `[PLACEHOLDER]`). `PlaceholderPhoto` ya no existe. Pendiente de contenido: mockup web de COMEXI. |
 | `/aviso-de-privacidad`, `/terminos` | `[PENDIENTE: abogado]` ×10 en cada una. | ❌ **Bloqueante** (legal) | Sin aviso válido no se deben recabar datos en `/cotizar` (LFPDPPP). |
 | Home (Testimonios) | 3 testimonios sin validar (`Testimonials.tsx:3-19`), sin marcador. | ❌ **Bloqueante** (contenido) | Regla del proyecto: no publicar testimonios no validados. |
 | Correo de confirmación (GHL) | El texto sugerido lleva `[PENDIENTE: SLA de respuesta]` (`cotizar-backend.md` §3.6). Ya no está en el código (Resend eliminado). | ❌ **Bloqueante** (contenido, en GHL) | Lo recibe cada prospecto. Armando define el SLA al crear el workflow. |
@@ -170,7 +170,7 @@ Grep de `RESEND_API_KEY`, `TURNSTILE_SECRET`, `UPSTASH_REDIS_REST_TOKEN`, `META_
 
 **Ninguno.** Lint, tipos, 3 builds (development / production / staging), audit de producción y 533 tests limpios; smoke del standalone correcto en production y staging.
 
-Si Armando decide lanzar sin el contenido pendiente, hace falta un cambio que hoy no existe (asignar a `frontend-engineer`): no pintar `PlaceholderPhoto` cuando falte la foto (`portafolio/[slug]/page.tsx:257-344`, `PortfolioMedia.tsx`), y en `/equipo` ocultar la página (Nav, Footer, `noindex`) o mostrar solo nombre + rol, sin avatar de relleno ni frases inventadas.
+Los huecos de galería de los casos ya no se pintan (rediseño `feat/web-redesign-on-fase-6`: `PlaceholderPhoto` eliminado). Si Armando decide lanzar sin el contenido pendiente, falta el mismo criterio para `/equipo`: ocultar la página (Nav, Footer, `noindex`) o mostrar solo nombre + rol, sin avatar de relleno ni frases inventadas.
 
 ### (b) Bloqueantes humanos (stack Hostinger + GoHighLevel)
 

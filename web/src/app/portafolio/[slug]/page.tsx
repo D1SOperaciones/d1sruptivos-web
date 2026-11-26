@@ -102,21 +102,10 @@ export default async function CaseStudyPage({ params }: PageProps) {
               aria-hidden
               className="pointer-events-none absolute top-1/2 right-0 aspect-square h-[94%] max-h-[560px] -translate-y-1/2 translate-x-[42%] opacity-20 grayscale"
             >
-              {/* Decorative watermark: the client name is in the h1. SVGs are
-                  inlined (1-3 KB): no extra request and it is not the LCP
-                  image, so the hero text is the LCP. Raster marks (PNG) go
-                  through next/image. */}
-              {project.isotipo.endsWith(".svg") ? (
-                <DecorativeSvg src={project.isotipo} className="absolute inset-0" />
-              ) : (
-                <Image
-                  src={project.isotipo}
-                  alt=""
-                  fill
-                  sizes="(max-width: 639px) 320px, 560px"
-                  className="object-contain"
-                />
-              )}
+              {/* Decorative watermark: the client name is in the h1. Inlined
+                  (1-10 KB SVGs) instead of an <img>: no extra request and it
+                  is not the LCP image, so the hero text is the LCP. */}
+              <DecorativeSvg src={project.isotipo} className="absolute inset-0" />
             </div>
           </>
         )}

@@ -82,7 +82,7 @@ export interface CaseStudy {
   extraImages?: string[];
   /** Alt text for each entry of `extraImages`, same order. */
   extraImageAlts?: string[];
-  /** Icon-only mark (no wordmark). When present, replaces the hero's full-logo panel with a grayscale corner watermark plus a blue corner glow ("isotipo degradado"). */
+  /** Icon-only mark (no wordmark), an SVG inlined in the hero. When present, replaces the hero's full-logo panel with a grayscale corner watermark plus a blue corner glow ("isotipo degradado"). */
   isotipo?: string;
   /** City/zone shown as a small badge under the headline. */
   location?: string;
@@ -280,8 +280,8 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Mujer sonriente sosteniendo un ramo de lilis y flores amarillas de Romero Flower Shop",
     logo: "/clients/romero-flower/logo-full.png",
-    isotipo: "/clients/romero-flower/isotipo.png",
-    cardLogo: "/clients/romero-flower/isotipo.png",
+    isotipo: "/clients/romero-flower/isotipo.svg",
+    cardLogo: "/clients/romero-flower/isotipo.svg",
     cardColor: "#64262C",
     cardInk: "#E6D6CF",
     brandColor: "#64262C",

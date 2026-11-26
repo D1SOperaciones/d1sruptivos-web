@@ -19,6 +19,7 @@ export default function ServicesWheel({ services }: { services: string[] }) {
 
   useEffect(() => {
     if (count < 2) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = setInterval(() => setTick((t) => t + 1), INTERVAL_MS);
     return () => clearInterval(id);
   }, [count]);
