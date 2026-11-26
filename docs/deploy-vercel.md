@@ -84,7 +84,12 @@ Variables actuales:
 
 | Variable | Valor | Production | Preview | Development | Tipo |
 | --- | --- | --- | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | `https://www.d1sruptivos.com` | Sí | **No** (cada preview usa su propia URL) | No | Pública |
+| `APP_ENV` | `production` | Sí | — | No | Servidor (también en build) |
+| `APP_ENV` | `staging` | No | Sí | No | Servidor (también en build) |
+| `NEXT_PUBLIC_SITE_URL` | `https://www.d1sruptivos.com` | Sí | No | No | Pública |
+| `NEXT_PUBLIC_SITE_URL` | `https://staging.d1sruptivos.com` | No | Sí | No | Pública |
+
+> **Sin `NEXT_PUBLIC_SITE_URL` en Preview el build falla** (`APP_ENV=staging` la exige: `[env] DEPLOYMENT ENVIRONMENT PROBLEM`). El valor de Preview es la URL de staging documentada, no la del preview: solo alimenta canonical / Open Graph, y los previews llevan `noindex`. Verificado con `APP_ENV=staging npx next build` (falla sin la variable, pasa con ella).
 
 Las secciones reservadas de `.env.example` (correo, CRM, antispam, analítica, Sentry) se llenarán cuando los demás agentes implementen esas funciones; cada una traerá sus valores e instrucciones.
 
