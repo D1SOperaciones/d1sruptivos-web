@@ -227,6 +227,22 @@ En Hostinger la app no recibe la conexión del visitante: recibe la del proxy we
 
 Detalles: `TRUSTED_PROXY_HOPS` solo acepta un entero de 1 a 5 (otro valor → 1 y un aviso en el log). La entrada elegida debe ser una IP válida (se quitan puerto, corchetes IPv6 y `::ffff:`); si no lo es, la IP queda como `unknown` (todos esos envíos comparten un mismo cupo) y en production/staging se registra `[quote] client IP unavailable`. Si ese aviso aparece en Runtime Logs, el valor de `TRUSTED_PROXY_HOPS` está mal o el proxy dejó de mandar `X-Forwarded-For`. Las IPv6 se limitan por bloque `/64`. La misma IP va a Turnstile (`remoteip`) y a Meta CAPI (`client_ip_address`).
 
+### Verificar el chequeo de origen (`/api/quote`)
+
+El servidor rechaza con 403 un `Origin` que no sea el sitio. Acepta el host público aunque el proxy reescriba `Host`, pero confirmarlo una vez en staging (y otra si se activa la CDN):
+
+```bash
+curl -s -X POST https://staging.d1sruptivos.com/api/quote -H "Origin: https://staging.d1sruptivos.com" -H "Content-Type: application/json" -d '{}'
+```
+
+Debe responder **400** (`validation_failed`), no 403. Y con un origen ajeno debe responder 403:
+
+```bash
+curl -s -X POST https://staging.d1sruptivos.com/api/quote -H "Origin: https://evil.example" -H "Content-Type: application/json" -d '{}'
+```
+
+Si el primero da 403, revisar que `NEXT_PUBLIC_SITE_URL` de esa app sea exactamente el dominio con el que se abre el sitio.
+
 ## 11. Plan B: Vercel
 
 `docs/deploy-vercel.md` sigue siendo válido. El código entiende `VERCEL_ENV` como respaldo de `APP_ENV` (`production` → production, `preview` → staging), así que el mismo repo funciona allí sin cambios.

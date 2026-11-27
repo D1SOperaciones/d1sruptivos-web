@@ -36,11 +36,11 @@ import { SITE_URL } from "@/lib/site";
 import { isStrictEnvironment, resolveQuoteConfig } from "./config";
 import { deliverLead, type DeliveryDeps } from "./deliver";
 import type { QuoteLead } from "./ghl-api";
-import { jsonError, jsonOk, isAllowedOrigin, readBodyWithLimit } from "./http";
+import { jsonError, jsonOk, isAllowedOrigin, readBodyWithLimit, siteOrigins } from "./http";
 import { claimSubmission, completeSubmission, releaseSubmission } from "./idempotency";
 import { describeError, logQuote, redactQuote } from "./log";
 import { prepareMetaLead } from "./meta-capi";
-import { checkRateLimit, getClientIp } from "./rate-limit";
+import { checkRateLimit, getClientIp, type RateLimitBucket } from "./rate-limit";
 import { TURNSTILE_ACTION, allowedTurnstileHostnames, verifyTurnstile } from "./turnstile";
 
 const GENERIC_INVALID = "No pudimos procesar tu solicitud. Recarga la página e intenta de nuevo.";
@@ -65,6 +65,27 @@ function safely(task: () => Promise<unknown>, event: string, key: string): () =>
   };
 }
 
+/** Checks one rate-limit bucket; returns the 429 response when blocked. */
+async function enforceRateLimit(
+  ip: string,
+  bucket: RateLimitBucket,
+  schedule: (task: Task) => void,
+): Promise<Response | null> {
+  const rate = await checkRateLimit(ip, bucket);
+  if (rate.pending) schedule(rate.pending);
+  if (rate.backend === "upstash-failed-open") {
+    logQuote("error", "rate limit backend failed, allowing request (fail open)", { bucket });
+  }
+  if (rate.allowed) return null;
+  logQuote("warn", "rate limited", { backend: rate.backend, bucket });
+  return jsonError(
+    429,
+    "rate_limited",
+    "Recibimos varias solicitudes desde tu conexión. Intenta de nuevo más tarde.",
+    { headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+  );
+}
+
 export async function handleQuote(request: NextRequest, deps: QuoteHandlerDeps = {}): Promise<Response> {
   const schedule = deps.schedule ?? after;
   const verify = deps.verifyTurnstile ?? verifyTurnstile;
@@ -74,7 +95,7 @@ export async function handleQuote(request: NextRequest, deps: QuoteHandlerDeps =
     return jsonError(415, "unsupported_media_type", GENERIC_INVALID);
   }
 
-  if (!isAllowedOrigin(request)) {
+  if (!isAllowedOrigin(request, siteOrigins(SITE_URL))) {
     return jsonError(403, "forbidden_origin", GENERIC_INVALID);
   }
 
@@ -84,20 +105,10 @@ export async function handleQuote(request: NextRequest, deps: QuoteHandlerDeps =
     // proxy stopped sending X-Forwarded-For: every such request shares one bucket.
     logQuote("warn", "client IP unavailable (check TRUSTED_PROXY_HOPS / X-Forwarded-For)");
   }
-  const rate = await checkRateLimit(ip);
-  if (rate.pending) schedule(rate.pending);
-  if (rate.backend === "upstash-failed-open") {
-    logQuote("error", "rate limit backend failed, allowing request (fail open)");
-  }
-  if (!rate.allowed) {
-    logQuote("warn", "rate limited", { backend: rate.backend });
-    return jsonError(
-      429,
-      "rate_limited",
-      "Recibimos varias solicitudes desde tu conexión. Intenta de nuevo más tarde.",
-      { headers: { "Retry-After": String(rate.retryAfterSeconds) } },
-    );
-  }
+  // Flood guard on every request. The 5/hour submission limit is applied
+  // further down, only to submissions that passed every check.
+  const attemptLimited = await enforceRateLimit(ip, "attempt", schedule);
+  if (attemptLimited) return attemptLimited;
 
   let raw: string | null;
   try {
@@ -196,6 +207,14 @@ export async function handleQuote(request: NextRequest, deps: QuoteHandlerDeps =
   }
   if (claim === "duplicate-pending") {
     return jsonError(409, "in_progress", "Tu solicitud se está procesando. Espera unos segundos.");
+  }
+
+  // New, verified submission: this is what the 5/hour limit counts. Release
+  // the claim when blocked so the same submission can be retried later.
+  const submissionLimited = await enforceRateLimit(ip, "submission", schedule);
+  if (submissionLimited) {
+    await releaseSubmission(quote.idempotencyKey);
+    return submissionLimited;
   }
 
   const submittedAt = new Date();

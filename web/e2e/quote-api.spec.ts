@@ -10,7 +10,8 @@ import { test as base, expect, type APIRequestContext } from "@playwright/test";
  *  - valid requests answer `{ ok: true, simulated: true }` and nothing is sent;
  *  - Turnstile uses Cloudflare's official "always passes" TEST secret (the
  *    server still calls siteverify, so these tests need internet access);
- *  - the rate limit runs in memory (5 / hour / IP).
+ *  - the rate limits run in memory (5 valid submissions and 30 attempts per
+ *    hour per IP; see e2e/quote-limits.spec.ts for the bucket rules).
  * The delivery chain itself (GHL API, webhook, SMTP backup) is covered with
  * local fakes in e2e/quote-ghl.spec.ts.
  * Each test gets its own fake client IP (X-Forwarded-For, trusted only outside
@@ -203,7 +204,7 @@ test.describe("POST /api/quote", () => {
   });
 
   test("rate limit is per IP: another client still passes", async ({ api: request, playwright, baseURL }) => {
-    for (let i = 0; i < 6; i++) await request.post(ENDPOINT, { data: {} });
+    for (let i = 0; i < 5; i++) await request.post(ENDPOINT, { data: validPayload() });
     expect((await request.post(ENDPOINT, { data: validPayload() })).status()).toBe(429);
 
     const other = await playwright.request.newContext({

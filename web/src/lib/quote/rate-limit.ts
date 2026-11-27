@@ -1,5 +1,14 @@
 /**
- * Per-IP rate limit for POST /api/quote: 5 requests per hour. SERVER ONLY.
+ * Per-IP rate limits for POST /api/quote. SERVER ONLY. Two buckets:
+ *
+ * - "submission": 5 per hour. Only counts requests that passed validation,
+ *   the bot signals and Turnstile and are not a duplicate of an earlier
+ *   submission, so a prospect who mistypes a field, lets the Turnstile token
+ *   expire or retries the same submission does not use up the quota (nor
+ *   does everyone else behind the same office NAT).
+ * - "attempt": 30 per hour, checked first on every request. A cheap flood
+ *   guard so a client sending garbage cannot make the server call Turnstile
+ *   siteverify without limit.
  *
  * - With Upstash (UPSTASH_REDIS_REST_URL + _TOKEN): sliding window shared by
  *   every Vercel instance (`@upstash/ratelimit`).
@@ -17,8 +26,11 @@ import { isIP } from "node:net";
 import { Ratelimit } from "@upstash/ratelimit";
 import { getRedis } from "./redis";
 
-export const RATE_LIMIT_MAX = 5;
 export const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+export const RATE_LIMITS = { submission: 5, attempt: 30 } as const;
+export type RateLimitBucket = keyof typeof RATE_LIMITS;
+/** Valid submissions per IP and hour (the limit prospects can notice). */
+export const RATE_LIMIT_MAX = RATE_LIMITS.submission;
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -32,10 +44,10 @@ export interface RateLimitResult {
 const memory = new Map<string, number[]>();
 const MAX_TRACKED_IPS = 10_000;
 
-function memoryLimit(key: string, now: number): RateLimitResult {
+function memoryLimit(key: string, max: number, now: number): RateLimitResult {
   const windowStart = now - RATE_LIMIT_WINDOW_MS;
   const hits = (memory.get(key) ?? []).filter((t) => t > windowStart);
-  if (hits.length >= RATE_LIMIT_MAX) {
+  if (hits.length >= max) {
     memory.set(key, hits);
     const retryAfterMs = hits[0] + RATE_LIMIT_WINDOW_MS - now;
     return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(retryAfterMs / 1000)), backend: "memory" };
@@ -51,21 +63,24 @@ function memoryLimit(key: string, now: number): RateLimitResult {
   return { allowed: true, retryAfterSeconds: 0, backend: "memory" };
 }
 
-let upstashLimiter: Ratelimit | null | undefined;
+const upstashLimiters = new Map<RateLimitBucket, Ratelimit | null>();
 
-function getUpstashLimiter(): Ratelimit | null {
-  if (upstashLimiter !== undefined) return upstashLimiter;
+function getUpstashLimiter(bucket: RateLimitBucket): Ratelimit | null {
+  const cached = upstashLimiters.get(bucket);
+  if (cached !== undefined) return cached;
   const redis = getRedis();
-  upstashLimiter = redis
+  const limiter = redis
     ? new Ratelimit({
         redis,
-        limiter: Ratelimit.slidingWindow(RATE_LIMIT_MAX, "1 h"),
-        prefix: "d1s:quote:rl",
+        limiter: Ratelimit.slidingWindow(RATE_LIMITS[bucket], "1 h"),
+        // The submission bucket keeps the historical prefix.
+        prefix: bucket === "submission" ? "d1s:quote:rl" : `d1s:quote:rl:${bucket}`,
         timeout: 2000,
         analytics: false,
       })
     : null;
-  return upstashLimiter;
+  upstashLimiters.set(bucket, limiter);
+  return limiter;
 }
 
 export function isUpstashConfigured(): boolean {
@@ -77,10 +92,13 @@ async function hashIp(ip: string): Promise<string> {
   return Array.from(new Uint8Array(digest).slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
+export async function checkRateLimit(
+  ip: string,
+  bucket: RateLimitBucket = "submission",
+): Promise<RateLimitResult> {
   const key = await hashIp(rateLimitSubject(ip));
-  const limiter = getUpstashLimiter();
-  if (!limiter) return memoryLimit(key, Date.now());
+  const limiter = getUpstashLimiter(bucket);
+  if (!limiter) return memoryLimit(`${bucket}:${key}`, RATE_LIMITS[bucket], Date.now());
 
   try {
     const res = await limiter.limit(key);
