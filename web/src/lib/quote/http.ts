@@ -111,20 +111,49 @@ export async function readJsonWithLimit(res: Response, limit: number): Promise<u
   }
 }
 
+/** First value of a header that proxies may send as a comma-separated list. */
+function firstHeaderValue(value: string | null): string | null {
+  const first = value?.split(",")[0]?.trim().toLowerCase();
+  return first ? first : null;
+}
+
 /**
  * Same-origin guard (CSRF defense in depth). Browsers always send `Origin`
- * on cross-site POSTs; if present it must match the host serving the API.
- * Requests without `Origin` (curl, server-to-server) are not CSRF vectors and
- * are still subject to every other check.
+ * on cross-site POSTs; if present, its host must be one of:
+ *  - the host the request was addressed to: the first `X-Forwarded-Host`
+ *    value (proxies may append more) or, without it, `Host`;
+ *  - an extra trusted origin, i.e. the public site (`SITE_URL` and its
+ *    www / apex twin). This keeps the form working when the Hostinger proxy
+ *    rewrites `Host` to its internal upstream (e.g. `localhost:3000`) and
+ *    sends no `X-Forwarded-Host`, which would otherwise answer 403 to every
+ *    real visitor.
+ * Matching is exact (scheme + host + port for the trusted origins), so a
+ * look-alike domain never passes. Requests without `Origin` (curl,
+ * server-to-server) are not CSRF vectors and still face every other check.
  */
-export function isAllowedOrigin(request: Request): boolean {
+export function isAllowedOrigin(request: Request, trustedOrigins: readonly string[] = []): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return true;
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (!host) return false;
+  let parsed: URL;
   try {
-    return new URL(origin).host === host;
+    parsed = new URL(origin);
   } catch {
     return false;
   }
+  if (trustedOrigins.includes(parsed.origin)) return true;
+  const host =
+    firstHeaderValue(request.headers.get("x-forwarded-host")) ??
+    firstHeaderValue(request.headers.get("host"));
+  return host !== null && parsed.host === host;
+}
+
+/**
+ * `siteUrl`'s origin plus its www / apex twin (the twin 301-redirects to the
+ * canonical host, but a tab opened before the redirect can still post).
+ */
+export function siteOrigins(siteUrl: string): string[] {
+  const url = new URL(siteUrl);
+  const host = url.host.toLowerCase();
+  const twin = host.startsWith("www.") ? host.slice(4) : `www.${host}`;
+  return [`${url.protocol}//${host}`, `${url.protocol}//${twin}`];
 }
