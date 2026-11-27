@@ -11,14 +11,26 @@
     "start": "next start",
     "lint": "eslint",
     "test:e2e": "playwright test",
-    "scan:placeholders": "node scripts/scan-placeholders.mjs"
+    "scan:placeholders": "node scripts/scan-placeholders.mjs",
+    "postbuild": "node scripts/prepare-standalone.mjs",
+    "start:standalone": "node .next/standalone/server.js",
+    "qa:links": "node scripts/check-links.mjs",
+    "qa:screenshots": "node scripts/qa-screenshots.mjs"
   },
   "dependencies": {
+    "@react-email/components": "^1.0.12",
+    "@sentry/nextjs": "^11.2.0",
+    "@upstash/ratelimit": "^2.2.0",
+    "@upstash/redis": "^1.39.0",
     "next": "16.3.8",
+    "nodemailer": "^10.0.13",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "sharp": "^0.35.5",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",

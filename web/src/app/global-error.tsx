@@ -1,6 +1,7 @@
 "use client"; // Error boundaries must be Client Components
 
 import { useEffect } from "react";
+import { captureClientException } from "@/lib/monitoring/client";
 import StatusScreen, {
   primaryButtonClass,
   secondaryButtonClass,
@@ -18,7 +19,8 @@ export default function GlobalError({
   retry: () => void;
 }) {
   useEffect(() => {
-    // TODO: send to an error reporting service once one is configured.
+    // No-op when Sentry is not configured (no NEXT_PUBLIC_SENTRY_DSN).
+    captureClientException(error);
     console.error(error);
   }, [error]);
 
@@ -26,21 +28,23 @@ export default function GlobalError({
     <html lang="es" className={`${fontVariables} h-full antialiased`}>
       <body className="min-h-full bg-bg-dark text-white">
         <title>Algo salió mal — D1SRUPTIVOS</title>
-        <StatusScreen
-          code="Ups"
-          title="Algo salió mal"
-          description="Tuvimos un problema al cargar el sitio. Inténtalo de nuevo en un momento."
-          fullHeight
-        >
-          <button type="button" onClick={() => retry()} className={primaryButtonClass}>
-            Reintentar
-          </button>
-          {/* Plain <a> on purpose: a full reload is safer when the root layout itself failed. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/" className={secondaryButtonClass}>
-            Volver al inicio
-          </a>
-        </StatusScreen>
+        <main>
+          <StatusScreen
+            code="Ups"
+            title="Algo salió mal"
+            description="Tuvimos un problema al cargar el sitio. Inténtalo de nuevo en un momento."
+            fullHeight
+          >
+            <button type="button" onClick={() => retry()} className={primaryButtonClass}>
+              Reintentar
+            </button>
+            {/* Plain <a> on purpose: a full reload is safer when the root layout itself failed. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/" className={secondaryButtonClass}>
+              Volver al inicio
+            </a>
+          </StatusScreen>
+        </main>
       </body>
     </html>
   );

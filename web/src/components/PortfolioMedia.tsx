@@ -4,51 +4,87 @@ interface PortfolioMediaProps {
   client: string;
   image?: string;
   logo?: string;
-  logoForceWhite?: boolean;
+  color: string;
+  ink: string;
+  originalOnHover?: boolean;
 }
 
+function logoMask(src: string) {
+  const url = `url(${src})`;
+  return {
+    WebkitMaskImage: url,
+    maskImage: url,
+    WebkitMaskRepeat: "no-repeat",
+    maskRepeat: "no-repeat",
+    WebkitMaskPosition: "center",
+    maskPosition: "center",
+    WebkitMaskSize: "contain",
+    maskSize: "contain",
+  } as const;
+}
+
+// Rendered inside the portfolio card link, whose text (h3) already names the
+// client: photo and logo are decorative here (alt=""). The case-study page
+// carries the descriptive alts.
 export default function PortfolioMedia({
   client,
   image,
   logo,
-  logoForceWhite,
+  color,
+  ink,
+  originalOnHover,
 }: PortfolioMediaProps) {
   return (
-    <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#2e2e2e]">
-      {image ? (
+    <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-card-image">
+      {image && (
         <Image
           src={image}
-          alt={`Proyecto ${client}`}
+          alt=""
           fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          // Card grid (Portfolio.tsx): 1/2/3 columns in max-w-6xl, minus the
+          // section padding (px-6) and the card padding (p-6).
+          sizes="(max-width: 639px) calc(100vw - 96px), (max-width: 1023px) calc(50vw - 84px), 320px"
           className="object-cover"
         />
-      ) : (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#2e2e2e] p-6 text-center text-xs text-white/40">
-          [PLACEHOLDER: foto real de {client}]
-        </div>
       )}
 
-      {image && (
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/5 to-transparent" />
-      )}
+      <div className="absolute inset-0 bg-black/70" />
+
+      <div
+        aria-hidden
+        className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        style={{ backgroundColor: color }}
+      />
 
       <div className="absolute inset-0 flex items-center justify-center p-8">
         {logo ? (
-          <Image
-            src={logo}
-            alt={`Logo de ${client}`}
-            width={140}
-            height={140}
-            unoptimized={logo.endsWith(".svg")}
-            className={`h-auto max-h-20 w-auto max-w-[60%] object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] ${
-              logoForceWhite ? "brightness-0 invert" : ""
-            }`}
-          />
-        ) : (
-          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-black/30 font-heading text-xl font-bold text-white/50">
-            {client.charAt(0)}
+          <div aria-hidden className="relative h-[46%] w-[70%]">
+            <div
+              className={`absolute inset-0 bg-white transition-opacity duration-300 ${
+                originalOnHover ? "group-hover:opacity-0" : ""
+              }`}
+              style={logoMask(logo)}
+            />
+            {originalOnHover ? (
+              <div className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                <Image
+                  src={logo}
+                  alt=""
+                  fill
+                  unoptimized={logo.endsWith(".svg")}
+                  sizes="220px"
+                  className="object-contain"
+                />
+              </div>
+            ) : (
+              <div
+                className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                style={{ ...logoMask(logo), backgroundColor: ink }}
+              />
+            )}
           </div>
+        ) : (
+          <span className="font-heading text-2xl font-bold text-white uppercase">{client}</span>
         )}
       </div>
     </div>

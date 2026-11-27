@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_SENTRY_DSN } from "./e2e/sentry-env";
 
-const PORT = 3200;
+// Override with E2E_PORT when several checkouts run E2E at the same time.
+const PORT = Number(process.env.E2E_PORT ?? 3200);
 const baseURL = `http://localhost:${PORT}`;
 
 /**
@@ -49,13 +51,58 @@ export default defineConfig({
         viewport: { width: 1280, height: 800 },
       },
     },
+    // Launch gate only (e2e/launch-gate.spec.ts): extra browsers / devices.
+    // Edge is the system install (`channel: "msedge"`). The phone projects
+    // are Chrome emulation (viewport + UA + touch): NOT real Safari/WebKit.
+    {
+      name: "edge-desktop",
+      testMatch: /launch-gate\.spec\.ts/,
+      use: {
+        ...devices["Desktop Edge"],
+        channel: "msedge",
+        viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: "android-emulated",
+      testMatch: /launch-gate\.spec\.ts/,
+      use: { ...devices["Pixel 7"], channel: "chrome" },
+    },
+    {
+      name: "iphone-emulated",
+      testMatch: /launch-gate\.spec\.ts/,
+      use: { ...devices["iPhone 13"], browserName: "chromium", channel: "chrome" },
+    },
   ],
   webServer: {
-    command: `npm run build && npm run start -- -p ${PORT}`,
+    // Same artifact as production: the standalone server (output:
+    // "standalone" + postbuild copy of public/ and .next/static). It reads
+    // the port from PORT (set below), not from `-p`.
+    command: "npm run build && npm run start:standalone",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
     stdout: "pipe",
     stderr: "pipe",
+    // Fake tracking IDs so consent tests can assert that tags DO load after
+    // opting in. Tests stub the vendor scripts with page.route: nothing ever
+    // reaches Google or Meta. These override any value in .env.local.
+    env: {
+      PORT: String(PORT),
+      // Bind every interface so `localhost` works whether it resolves to
+      // 127.0.0.1 or ::1 (and ignore a HOSTNAME exported by the shell).
+      HOSTNAME: "0.0.0.0",
+      // Declared local environment: robots.txt disallows, providers are
+      // simulated, and the build / runtime env guards stay quiet
+      // (src/lib/deploy-env.ts). Only for the server process: the unit-style
+      // specs set their own variables.
+      APP_ENV: "development",
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-E2ETEST000",
+      NEXT_PUBLIC_META_PIXEL_ID: "100000000000001",
+      // Fake Sentry DSN (browser only; see e2e/sentry-env.ts). The fixtures
+      // stub the /monitoring tunnel and the server SDK stays off.
+      NEXT_PUBLIC_SENTRY_DSN: E2E_SENTRY_DSN,
+      SENTRY_DISABLE_SERVER: "1",
+    },
   },
 });

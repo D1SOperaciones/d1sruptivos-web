@@ -1,0 +1,49 @@
+# Dependabot: dependency updates and security alerts.
+# Docs: https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+# Context: docs/seguridad-headers.md (section "Dependencias").
+version: 2
+updates:
+  # The Next.js app lives in /web.
+  - package-ecosystem: "npm"
+    directory: "/web"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Mexico_City"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+    labels:
+      - "dependencies"
+    groups:
+      # One PR for every minor/patch bump; majors stay as individual PRs
+      # because they may need code changes (read the Next.js upgrade guides).
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+      # Security fixes grouped too, but in their own PR so they are not held
+      # back by an unrelated update.
+      security:
+        applies-to: security-updates
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Keeps the actions used by .github/workflows (ci.yml, deploy-check.yml)
+  # up to date. Every Dependabot PR runs ci.yml (lint, build, E2E).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - "dependencies"
+    groups:
+      github-actions:
+        patterns:
+          - "*"

@@ -5,12 +5,75 @@
   --color-bg-dark: #1a1a1a;
   --color-bg-light: #d9d9d9;
   --color-white: #ffffff;
+  /*
+   * Accessible tints of the brand blue for TEXT on the dark surfaces
+   * (#1a1a1a, #202020, #242424, #2a2a2a). Pure #0000ff on #1a1a1a is ~2:1,
+   * so it stays for backgrounds, buttons, borders and icons only.
+   *  - primary-on-dark:       >= 4.65:1 on every dark surface (normal text, AA).
+   *  - primary-on-dark-large: >= 3.03:1 on every dark surface (large text only:
+   *    >= 24px, or >= 18.66px bold).
+   * On the light surface (#d9d9d9) plain `text-primary` is fine (6.1:1).
+   */
+  --color-primary-on-dark: #8585ff;
+  --color-primary-on-dark-large: #5c5cff;
+  /*
+   * Height (px) the cookie banner occupies at the bottom of the viewport when
+   * it overlaps the bottom-right corner; 0px otherwise. Set at runtime by
+   * ConsentBanner. Floating buttons (e.g. WhatsApp) should use:
+   *   translate: 0 calc(-1 * var(--consent-banner-height, 0px));
+   * (a transform, not `bottom`, so the late update causes no layout shift).
+   */
+  --consent-banner-height: 0px;
+}
+
+/*
+ * Invertible pieces. Dark is the default; wrap a section in
+ * data-theme="light" to invert it. Derived tokens must be declared in the same
+ * rule as --color-text so they recompute inside every themed container.
+ * Mix percentages reproduce the dark-piece hexes exactly (#242424, #2e2e2e, #2a2a2a).
+ */
+:root,
+[data-theme="dark"] {
+  --color-page: var(--color-bg-dark);
+  --color-text: var(--color-white);
+}
+
+[data-theme="light"] {
+  --color-page: var(--color-white);
+  --color-text: var(--color-bg-dark);
+}
+
+:root,
+[data-theme] {
+  --color-text-secondary: color-mix(in srgb, var(--color-text) 70%, transparent);
+  --color-text-tertiary: color-mix(in srgb, var(--color-text) 50%, transparent);
+  --color-border: color-mix(in srgb, var(--color-text) 10%, transparent);
+  --color-grid: color-mix(in srgb, var(--color-text) 5%, transparent);
+  --color-card: color-mix(in srgb, var(--color-text) 4.37%, var(--color-page));
+  --color-card-image: color-mix(in srgb, var(--color-text) 8.73%, var(--color-page));
+  --color-card-hover: color-mix(in srgb, var(--color-text) 6.99%, var(--color-page));
+}
+
+[data-theme] {
+  background-color: var(--color-page);
+  color: var(--color-text);
 }
 
 @theme inline {
   --color-primary: var(--color-primary);
+  --color-primary-on-dark: var(--color-primary-on-dark);
+  --color-primary-on-dark-large: var(--color-primary-on-dark-large);
   --color-bg-dark: var(--color-bg-dark);
   --color-bg-light: var(--color-bg-light);
+  --color-page: var(--color-page);
+  --color-text: var(--color-text);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-text-tertiary: var(--color-text-tertiary);
+  --color-border: var(--color-border);
+  --color-grid: var(--color-grid);
+  --color-card: var(--color-card);
+  --color-card-image: var(--color-card-image);
+  --color-card-hover: var(--color-card-hover);
   --font-heading: var(--font-luam);
   --font-sans: var(--font-inter);
 }
@@ -19,9 +82,37 @@ html {
   scroll-behavior: smooth;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/*
+ * Visible keyboard focus with brand tokens: white ring (>= 14:1 on the dark
+ * surfaces) wrapped in brand blue (6.1:1 on the light surface), so it is
+ * visible on both. In the base layer, so component utilities can override it.
+ * Programmatic targets (tabindex="-1", e.g. <main> after the skip link) are
+ * excluded on purpose.
+ */
+@layer base {
+  :where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--color-white);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--color-primary);
+  }
+}
+
 body {
-  background: var(--color-bg-dark);
-  color: var(--color-white);
+  background-color: var(--color-page);
+  background-image:
+    radial-gradient(45% 20% at 12% 25%, rgba(0, 0, 255, 0.2) 0%, rgba(0, 0, 255, 0) 70%),
+    radial-gradient(45% 20% at 88% 70%, rgba(0, 0, 255, 0.2) 0%, rgba(0, 0, 255, 0) 70%),
+    linear-gradient(to right, var(--color-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-grid) 1px, transparent 1px);
+  background-size: 100% 2400px, 100% 2400px, 56px 56px, 56px 56px;
+  background-repeat: repeat-y, repeat-y, repeat, repeat;
+  color: var(--color-text);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
@@ -31,27 +122,23 @@ body {
   }
 
   .gradient-closing {
-    background: radial-gradient(
-        120% 140% at 15% 0%,
-        rgba(0, 0, 255, 0.35) 0%,
-        rgba(0, 0, 255, 0) 55%
+    background:
+      radial-gradient(
+        60% 45% at 18% 35%,
+        rgba(0, 0, 255, 0.3) 0%,
+        rgba(0, 0, 255, 0) 70%
       ),
       radial-gradient(
-        120% 140% at 100% 100%,
-        rgba(0, 0, 255, 0.22) 0%,
-        rgba(0, 0, 255, 0) 55%
-      ),
-      var(--color-bg-dark);
-  }
-
-  .text-balance {
-    text-wrap: balance;
+        60% 45% at 85% 65%,
+        rgba(0, 0, 255, 0.2) 0%,
+        rgba(0, 0, 255, 0) 70%
+      );
   }
 
   .bg-grid {
     background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+      linear-gradient(to right, color-mix(in srgb, var(--color-text) 7%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--color-text) 7%, transparent) 1px, transparent 1px);
     background-size: 56px 56px;
     -webkit-mask-image: radial-gradient(
       65% 65% at 50% 30%,
@@ -61,17 +148,8 @@ body {
     mask-image: radial-gradient(65% 65% at 50% 30%, black 0%, transparent 100%);
   }
 
-  .bg-grid-invert {
-    background-image:
-      linear-gradient(to right, rgba(0, 0, 0, 0.06) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(0, 0, 0, 0.06) 1px, transparent 1px);
-    background-size: 56px 56px;
-    -webkit-mask-image: radial-gradient(
-      65% 65% at 50% 30%,
-      black 0%,
-      transparent 100%
-    );
-    mask-image: radial-gradient(65% 65% at 50% 30%, black 0%, transparent 100%);
+  .text-balance {
+    text-wrap: balance;
   }
 
   .glow-cta {
@@ -130,11 +208,51 @@ body {
   }
 }
 
+/*
+ * Marquee (WCAG 2.2.2): pauses on hover, on keyboard focus inside it and via
+ * its pause button. With reduced motion it does not move at all: the logos
+ * wrap into a static block and the duplicated loop copy is hidden.
+ */
+.marquee:hover .animate-marquee,
+.marquee:focus-within .animate-marquee,
+.marquee:has([data-marquee-toggle][data-paused="true"]) .animate-marquee {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
   .animate-pulse-glow,
   .animate-float {
     animation: none;
+  }
+
+  .marquee {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .marquee .animate-marquee {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 1.5rem;
+  }
+
+  .marquee [data-marquee-clone],
+  .marquee [data-marquee-toggle] {
+    display: none;
+  }
+}
+
+/*
+ * ClientMarquee hover layer: the logo file is used as a mask only where
+ * hover exists (Tailwind's group-hover is also limited to hover devices), so
+ * touch devices skip those requests.
+ */
+@media (hover: hover) {
+  .logo-hover-mask {
+    -webkit-mask-image: var(--logo-mask);
+    mask-image: var(--logo-mask);
   }
 }
 
@@ -155,5 +273,31 @@ body {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+}
+
+/*
+ * Above-the-fold entrance (components/Enter.tsx): CSS only, runs as soon as
+ * the HTML is painted. Starts at a non-zero opacity on purpose: elements at
+ * opacity 0 are not LCP candidates, so a full fade would delay the LCP.
+ */
+.enter {
+  animation: enter 0.7s ease both;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0.35;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter {
+    animation: none;
   }
 }

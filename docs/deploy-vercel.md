@@ -1,4 +1,6 @@
-# Deploy a producción en Vercel (Git + Vercel + variables de entorno)
+# Plan B: deploy en Vercel (Git + Vercel + variables de entorno)
+
+> **PLAN B. El hosting decidido es Hostinger (Node.js):** [`docs/deploy-hostinger.md`](deploy-hostinger.md). Esta guía se conserva por si hubiera que mover el sitio a Vercel. El código sigue siendo compatible: si no hay `APP_ENV`, usa `VERCEL_ENV` (`production` → producción, `preview` → staging). `output: "standalone"` y el paso `postbuild` no hacen falta en Vercel, pero tampoco deberían estorbar (verificar en el primer deploy si se activa este plan). Lo más limpio es declarar igualmente `APP_ENV` en cada entorno de Vercel. Si se usa, revisar también la sección de dominio, que ahora describe Hostinger (`docs/dominio-dns.md`; la versión para Vercel está en el historial de Git de ese archivo).
 
 Guía para quien tenga la cuenta de Vercel (Armando). Objetivo de la tarjeta:
 
@@ -82,7 +84,12 @@ Variables actuales:
 
 | Variable | Valor | Production | Preview | Development | Tipo |
 | --- | --- | --- | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | `https://www.d1sruptivos.com` | Sí | **No** (cada preview usa su propia URL) | No | Pública |
+| `APP_ENV` | `production` | Sí | — | No | Servidor (también en build) |
+| `APP_ENV` | `staging` | No | Sí | No | Servidor (también en build) |
+| `NEXT_PUBLIC_SITE_URL` | `https://www.d1sruptivos.com` | Sí | No | No | Pública |
+| `NEXT_PUBLIC_SITE_URL` | `https://staging.d1sruptivos.com` | No | Sí | No | Pública |
+
+> **Sin `NEXT_PUBLIC_SITE_URL` en Preview el build falla** (`APP_ENV=staging` la exige: `[env] DEPLOYMENT ENVIRONMENT PROBLEM`). El valor de Preview es la URL de staging documentada, no la del preview: solo alimenta canonical / Open Graph, y los previews llevan `noindex`. Verificado con `APP_ENV=staging npx next build` (falla sin la variable, pasa con ella).
 
 Las secciones reservadas de `.env.example` (correo, CRM, antispam, analítica, Sentry) se llenarán cuando los demás agentes implementen esas funciones; cada una traerá sus valores e instrucciones.
 

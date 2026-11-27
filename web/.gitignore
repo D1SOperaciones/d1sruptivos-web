@@ -19,6 +19,9 @@
 /blob-report/
 /playwright/.cache/
 
+# lighthouse reports (local evidence, attached to Trello by hand)
+/lighthouse/
+
 # next.js
 /.next/
 /out/

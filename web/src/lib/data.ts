@@ -61,8 +61,17 @@ export interface CaseStudy {
   description: string;
   tags: ClientTag[];
   image?: string;
+  /** Alt text for `image` on the case-study page (describes the photo). */
+  imageAlt?: string;
   logo?: string;
-  logoForceWhite?: boolean;
+  /** Icon-only mark used in the home portfolio cards (white by default, `cardInk` on hover). Falls back to `logo`. */
+  cardLogo?: string;
+  /** Solid brand color the home portfolio card turns into on hover. */
+  cardColor?: string;
+  /** Logo color on the hovered portfolio card. */
+  cardInk?: string;
+  /** Show the logo in its original colors (instead of `cardInk`) on the hovered portfolio card. */
+  cardOriginalLogo?: boolean;
   /** Brand color used as the solid background of the case-study hero panel. */
   brandColor: string;
   /** How to recolor the logo specifically for that brand-color panel. */
@@ -71,12 +80,18 @@ export interface CaseStudy {
   logoIsIsotipoOnly?: boolean;
   /** Extra real photos (mockups, product shots, etc.) shown on the case-study detail page instead of placeholders. */
   extraImages?: string[];
+  /** Alt text for each entry of `extraImages`, same order. */
+  extraImageAlts?: string[];
+  /** Icon-only mark (no wordmark), an SVG inlined in the hero. When present, replaces the hero's full-logo panel with a grayscale corner watermark plus a blue corner glow ("isotipo degradado"). */
+  isotipo?: string;
   /** City/zone shown as a small badge under the headline. */
   location?: string;
   /** Year the client started working with the agency. */
   clientSince?: number;
   /** Real live site of the client, linked near the CTA. */
   website?: string;
+  /** 16:10 mockup of the client's live site (desktop + mobile) shown in the case-study "web capture" frame. */
+  webShot?: string;
   /** Richer, free-form service chips for the detail page. Falls back to `tags`/`tagLabels` when absent. */
   detailServices?: string[];
   /** Highlighted numbers shown above the story/timeline. */
@@ -103,9 +118,7 @@ export interface TeamMember {
   id: string;
   name: string;
   role: string;
-  bio: string;
   photo?: string;
-  social?: string;
   quote?: string;
 }
 
@@ -115,49 +128,37 @@ export const team: TeamMember[] = [
     id: "alejo",
     name: "Alejo [APELLIDO PENDIENTE]",
     role: "Google Ads",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Si te buscan, que te encuentren a ti primero.", // TODO(contenido): frase inventada, validar con el integrante
   },
   {
     id: "alex-cipagueta",
     name: "Alex Cipagueta",
     role: "Editor de video",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Donde otros ven clips sueltos, yo veo una historia.", // TODO(contenido): frase inventada, validar con el integrante
   },
   {
     id: "armando-aguirre",
     name: "Armando Aguirre",
     role: "CEO",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Una marca con rumbo no necesita suerte, necesita estrategia.", // TODO(contenido): frase inventada, validar con el integrante
   },
   {
     id: "jackeline-caceres",
     name: "Jackeline Cáceres",
     role: "Project Manager",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Cero caos, todo en orden y cada entrega a tiempo.", // TODO(contenido): frase inventada, validar con el integrante
   },
   {
     id: "miguel-marcano",
     name: "Miguel Marcano",
     role: "Editor de video",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Los primeros tres segundos lo deciden todo.", // TODO(contenido): frase inventada, validar con el integrante
   },
   {
     id: "nicolas-dubois",
     name: "Nicolás Dubois",
     role: "Marketing / Meta Ads (media buyer)",
-    bio: '[BIO PENDIENTE — 1-2 líneas, tono con personalidad, acorde a "Te impulsamos al éxito"]',
-    social: "[PENDIENTE — opcional, puede quedar vacío si no aplica]",
-    quote: "[PENDIENTE — opcional]",
+    quote: "Cada peso invertido debe volver con compañía.", // TODO(contenido): frase inventada, validar con el integrante
   },
 ];
 
@@ -170,11 +171,18 @@ export const caseStudies: CaseStudy[] = [
       "Rediseño de identidad, sitio web, campañas publicitarias y manejo de redes sociales.",
     tags: ["UX/UI", "Meta", "Ai"],
     image: "/clients/sunflower-garden/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Ramo de rosas rojas y rosadas de Sunflower Garden con un oso de peluche y una tarjeta de San Valentín",
     logo: "/clients/sunflower-garden/logo-full.svg",
+    isotipo: "/clients/sunflower-garden/isotipo.svg",
+    cardLogo: "/clients/sunflower-garden/isotipo.svg",
+    cardColor: "#783348",
+    cardInk: "#FFFFEE",
     brandColor: "#FFFFEE",
     location: "Guadalajara, Jalisco — ZMG",
     clientSince: 2021,
     website: "https://sunflowergarden.mx/",
+    webShot: "/clients/sunflower-garden/web-mockup.webp",
     detailServices: [
       "Branding",
       "Website e-commerce",
@@ -240,6 +248,28 @@ export const caseStudies: CaseStudy[] = [
       "Hoy Sunflower Garden tiene una identidad consistente en cada punto de contacto digital, un flujo constante de pedidos a través de redes y una comunidad que reconoce su estilo a primera vista.",
   },
   {
+    slug: "cliniqup",
+    client: "CliniqUp",
+    industry: "Marketing médico",
+    description:
+      "Branding desde cero, manejo de redes sociales y landing page para atraer pacientes y médicos.",
+    tags: ["Ps", "Figma"],
+    image: "/clients/cliniqup/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Profesional de la salud con uniforme quirúrgico negro y estetoscopio al cuello",
+    logo: "/clients/cliniqup/logo.svg",
+    cardColor: "#103C34",
+    cardOriginalLogo: true,
+    brandColor: "#103C34",
+    headline: "Construyendo CliniqUp desde cero",
+    challenge:
+      "CliniqUp nació como un concepto de marketing médico sin marca ni presencia digital. El reto era construir una identidad confiable, capaz de conectar tanto con médicos como con pacientes.",
+    approach:
+      "Desarrollamos su branding desde cero, tomamos el manejo de sus redes sociales y diseñamos una landing page pensada para atraer tanto a médicos interesados en el servicio como a pacientes que buscan atención de calidad.",
+    outcome:
+      "Hoy CliniqUp tiene una marca sólida y una presencia digital lista para seguir creciendo dentro del sector salud.",
+  },
+  {
     slug: "romero-flower",
     client: "Romero Flower Shop",
     industry: "Floristería / e-commerce",
@@ -247,15 +277,55 @@ export const caseStudies: CaseStudy[] = [
       "Sitio web, catálogos de producto, campañas publicitarias y gestión de redes.",
     tags: ["UX/UI", "Meta", "Ai"],
     image: "/clients/romero-flower/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Mujer sonriente sosteniendo un ramo de lilis y flores amarillas de Romero Flower Shop",
     logo: "/clients/romero-flower/logo-full.png",
+    isotipo: "/clients/romero-flower/isotipo.svg",
+    cardLogo: "/clients/romero-flower/isotipo.svg",
+    cardColor: "#64262C",
+    cardInk: "#E6D6CF",
     brandColor: "#64262C",
-    headline: "Del mostrador a la pantalla: Romero Flower Shop",
+    location: "Monterrey, Nuevo León",
+    clientSince: 2024,
+    website: "https://romeroflowershop.com/",
+    webShot: "/clients/romero-flower/web-mockup-v2.webp",
+    stats: [
+      {
+        value: "$30k → $700k MXN",
+        label: "facturación en fechas fuertes (punto de arranque vs. temporada alta)",
+      },
+      { value: "900 → 20k", label: "seguidores en redes sociales" },
+      { value: "4.6★", label: "calificación en Google, con 62 reseñas" },
+    ],
+    timeline: [
+      {
+        title: "Antes de D1SRUPTIVOS (2024)",
+        highlight: "Un negocio de temporadas, sostenido solo por referidos.",
+        body: "Romero Flower Shop es una florería de Monterrey con tienda en línea en Shopify y pedidos también por WhatsApp. Antes de trabajar con nosotros, sus ventas dependían casi por completo de recomendaciones de boca en boca y se concentraban en fechas como San Valentín, Día Amarillo y Día de la Madre, sin un sistema que generara ventas predecibles el resto del año.",
+      },
+      {
+        title: "El reto",
+        highlight: "Pasar de ventas por temporada a un crecimiento sostenido.",
+        body: "El reto era construir una presencia digital que no dependiera únicamente de la suerte de cada fecha comercial, empezando por algo tan concreto como anuncios que llegaran a las personas correctas en el momento correcto.",
+      },
+      {
+        title: "La estrategia (qué hicimos)",
+        highlight: "Empezamos con Meta Ads y fuimos escalando a website y branding.",
+        body: "Iniciamos un mes antes del Día de las Madres de 2024, trabajando exclusivamente sus anuncios en Meta. Conforme los resultados se consolidaron, fuimos escalando hacia su sitio web — hoy su tienda en línea en Shopify (romeroflowershop.com) — y hacia su identidad de marca.",
+      },
+      {
+        title: "El resultado hoy",
+        highlight: "De facturar $30 mil a $700 mil MXN en fechas fuertes.",
+        body: "Hoy Romero Flower Shop factura hasta $700 mil MXN en sus fechas comerciales más fuertes, partiendo de un punto de arranque de $30 mil MXN. Su comunidad en redes creció de 900 a 20 mil seguidores, y mantiene una calificación de 4.6 estrellas en Google con 62 reseñas, con un catálogo que va de los $290 a los $9,999 pesos y un ticket típico de $1,500 a $4,500 MXN.",
+      },
+    ],
+    headline: "De los referidos a una marca que vende todo el año: Romero Flower Shop",
     challenge:
-      "Romero Flower Shop dependía casi por completo de clientes de paso y recomendaciones de boca en boca. Sin catálogo digital ni redes activas, perdían pedidos frente a floristerías que ya vendían en línea.",
+      "Romero Flower Shop es una florería de Monterrey con tienda en línea en Shopify y pedidos por WhatsApp, con fechas fuertes como San Valentín, Día Amarillo y Día de la Madre. Antes de trabajar con nosotros, sus ventas dependían casi por completo de referidos y de esas temporadas, sin un sistema que generara ventas predecibles el resto del año.",
     approach:
-      "Construimos un sitio web con catálogo de producto navegable, organizamos su contenido para redes sociales y lanzamos campañas publicitarias enfocadas en fechas de alta demanda. También ordenamos su gestión de redes para mantener una comunicación constante con sus seguidores.",
+      "Empezamos un mes antes del Día de las Madres de 2024 trabajando únicamente sus anuncios en Meta. Conforme los resultados se consolidaron, fuimos escalando el trabajo hacia su sitio web y su identidad de marca, construyendo una presencia digital completa alrededor de su catálogo y sus fechas comerciales clave.",
     outcome:
-      "Ahora Romero Flower Shop recibe pedidos también desde su sitio y sus redes, con una imagen de marca reconocible en Guadalupe, Nuevo León y alrededores.",
+      "Hoy Romero Flower Shop factura hasta $700 mil MXN en sus fechas más fuertes, partiendo de un punto de arranque de $30 mil MXN, con una comunidad que creció de 900 a 20 mil seguidores y una calificación de 4.6 estrellas en Google con 62 reseñas.",
   },
   {
     slug: "mts-luxury-travels",
@@ -265,12 +335,20 @@ export const caseStudies: CaseStudy[] = [
       "Rebranding completo: logotipo, paleta de colores y tipografía con estilo elegante y profesional.",
     tags: ["Ps", "Figma"],
     image: "/clients/mts-luxury-travels/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Pueblo costero iluminado sobre un acantilado junto al mar al atardecer",
     logo: "/clients/mts-luxury-travels/logo.png",
+    cardColor: "#001A31",
+    cardOriginalLogo: true,
     brandColor: "#001A31",
     logoIsIsotipoOnly: true,
     extraImages: [
-      "/clients/mts-luxury-travels/mockup-tarjetas.png",
-      "/clients/mts-luxury-travels/mockup-shirt.png",
+      "/clients/mts-luxury-travels/mockup-tarjetas.webp",
+      "/clients/mts-luxury-travels/mockup-shirt.webp",
+    ],
+    extraImageAlts: [
+      "Tarjetas de presentación de MTS Luxury Travels con la nueva identidad en azul marino y dorado",
+      "Playera polo azul marino con el monograma de MTS Luxury Travels en dorado",
     ],
     headline: "Una marca a la altura de MTS Luxury Travels",
     challenge:
@@ -288,7 +366,12 @@ export const caseStudies: CaseStudy[] = [
       "Diseño y desarrollo de sitio web enfocado en transmitir confianza y modernidad.",
     tags: ["UX/UI", "Ps"],
     image: "/clients/miloveup/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Producto rosa de MiLoveUp en una sesión fotográfica de catálogo",
     logo: "/clients/miloveup/logo-full.svg",
+    cardLogo: "/clients/miloveup/isotipo.png",
+    cardColor: "#10CFC9",
+    cardInk: "#FFFFFF",
     brandColor: "#FFFFFF",
     headline: "Confianza y diseño para MiLoveUp",
     challenge:
@@ -299,40 +382,36 @@ export const caseStudies: CaseStudy[] = [
       "El resultado es un sitio que sus clientas describen como cercano y seguro, alineado con la propuesta de valor de la marca.",
   },
   {
-    slug: "cliniqup",
-    client: "CliniqUp",
-    industry: "Marketing médico",
-    description:
-      "Branding desde cero, manejo de redes sociales y landing page para atraer pacientes y médicos.",
-    tags: ["Ps", "Figma"],
-    image: "/clients/cliniqup/photo.jpg",
-    logo: "/clients/cliniqup/logo.svg",
-    brandColor: "#103C34",
-    headline: "Construyendo CliniqUp desde cero",
-    challenge:
-      "CliniqUp nació como un concepto de marketing médico sin marca ni presencia digital. El reto era construir una identidad confiable, capaz de conectar tanto con médicos como con pacientes.",
-    approach:
-      "Desarrollamos su branding desde cero, tomamos el manejo de sus redes sociales y diseñamos una landing page pensada para atraer tanto a médicos interesados en el servicio como a pacientes que buscan atención de calidad.",
-    outcome:
-      "Hoy CliniqUp tiene una marca sólida y una presencia digital lista para seguir creciendo dentro del sector salud.",
-  },
-  {
     slug: "comexi",
     client: "COMEXI",
-    industry: "Empaques flexibles",
+    industry: "Maquinaria para empaque flexible",
     description:
-      "Estrategia de contenido y materiales digitales para posicionamiento internacional.",
-    tags: ["Ps", "Ai"],
+      "Contenido B2B para Facebook y LinkedIn, enfocado en maquinaria industrial y posicionamiento tecnológico en México.",
+    tags: ["Ps", "Ai", "Meta"],
     image: "/clients/comexi/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Almacén con cajas de madera apiladas y un operador en un montacargas",
     logo: "/clients/comexi/logo-color.svg",
+    cardColor: "#303030",
+    cardOriginalLogo: true,
     brandColor: "#303030",
-    headline: "Contenido con alcance global para COMEXI",
+    location: "Monterrey, Nuevo León — COMEXI Latinoamericana",
+    clientSince: 2025,
+    website: "https://www.comexi.com/",
+    detailServices: [
+      "Contenido para Facebook y LinkedIn",
+      "Copywriting B2B industrial",
+      "Cobertura de ferias y eventos",
+      "Contenido institucional",
+      "Dirección de arte para identidad de marca",
+    ],
+    headline: "Contenido B2B para el posicionamiento tecnológico de COMEXI",
     challenge:
-      "COMEXI es una empresa consolidada en soluciones de empaques flexibles, pero su comunicación digital no reflejaba su posicionamiento como jugador internacional.",
+      "COMEXI es una empresa industrial fundada en 1954 en Girona, España, especializada en el diseño, fabricación y distribución de maquinaria y soluciones para la industria del envase flexible: impresión flexográfica, offset y digital, laminación y recubrimiento, corte y láser, automatización y manipulación de bobinas, además de servicio técnico, formación y soluciones digitales como Comexi Cloud. Su mercado es completamente B2B — fabricantes y convertidores de empaque flexible e impresores industriales — y su comunicación digital necesitaba reflejar ese posicionamiento tecnológico en México.",
     approach:
-      "Diseñamos una estrategia de contenido y materiales digitales orientados a públicos industriales globales, cuidando que cada pieza reforzara su experiencia y presencia en el mercado internacional.",
+      "Desde mediados de 2025 trabajamos con COMEXI Latinoamericana en contenido para Facebook y LinkedIn: copys sobre su maquinaria y soluciones, piezas visuales de instalaciones y equipo en operación, cobertura de ferias, eventos y colaboraciones con clientes, y contenido institucional y de servicio. Comunicamos productos como F1 Evolution y ML2, cuidando siempre respetar su identidad corporativa y evitar exponer información sensible de sus clientes en las fotografías industriales.",
     outcome:
-      "COMEXI cuenta ahora con materiales digitales alineados a su estatura como marca global dentro de su industria.",
+      "Hoy COMEXI Latinoamericana cuenta con un flujo constante de contenido B2B en Facebook y LinkedIn que comunica su maquinaria, sus instalaciones y su presencia en ferias y eventos, reforzando su posicionamiento tecnológico frente a fabricantes y convertidores de empaque flexible en México.",
   },
   {
     slug: "capital-ferretera",
@@ -342,8 +421,13 @@ export const caseStudies: CaseStudy[] = [
       "Desarrollo de página web, contenido para redes sociales y producción fotográfica de producto.",
     tags: ["UX/UI", "Ps"],
     image: "/clients/capital-ferretera/photo.jpg",
+    // TODO(contenido): validar alt con cliente (descripción visual de la foto).
+    imageAlt: "Exhibidor de la tienda con pinzas, desarmadores, flexómetros y chalecos de seguridad",
     logo: "/clients/capital-ferretera/logo-full.svg",
-    logoForceWhite: true,
+    isotipo: "/clients/capital-ferretera/isotipo.svg",
+    cardLogo: "/clients/capital-ferretera/isotipo.svg",
+    cardColor: "#2D3245",
+    cardOriginalLogo: true,
     brandColor: "#2D3245",
     brandLogoTreatment: "white",
     headline: "Capital Ferretera, ahora también en línea",
@@ -370,4 +454,13 @@ export const serviceOptions = [
   "Prototipado y diseño de producto",
   "Estrategia de contenido con IA",
   "Desarrollo web",
+];
+
+/** Budget ranges offered in the /cotizar form (optional field). */
+export const budgetRanges = [
+  "Menos de $15,000 MXN",
+  "$15,000 - $35,000 MXN",
+  "$35,000 - $75,000 MXN",
+  "Más de $75,000 MXN",
+  "Prefiero platicarlo primero",
 ];

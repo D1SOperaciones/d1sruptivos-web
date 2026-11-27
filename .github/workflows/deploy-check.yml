@@ -1,0 +1,83 @@
+# Post-deploy smoke check of the LIVE sites (web/scripts/check-deploy.mjs).
+#
+# Hostinger builds and publishes on its own (main -> production, develop ->
+# staging), so this workflow does not deploy: it verifies that what is live
+# was built for the right environment. It fails (and GitHub e-mails the
+# repo admins) if production blocks Google (APP_ENV missing at build time),
+# if staging can be indexed, or if the apex -> www / http -> https
+# redirects break.
+#
+# Enable it after go-live: Settings -> Secrets and variables -> Actions ->
+# Variables -> DEPLOY_CHECK_ENABLED = true. Optional overrides:
+# PRODUCTION_URL, STAGING_URL. No secrets involved (public URLs only).
+# See docs/deploy-hostinger.md.
+name: Deploy check
+
+on:
+  push:
+    branches: [main, develop]
+  schedule:
+    # Every 6 hours (UTC), to catch config changes made directly in hPanel.
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    if: vars.DEPLOY_CHECK_ENABLED == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+      - name: Wait for the Hostinger build (push only)
+        if: github.event_name == 'push'
+        # Hostinger starts building on the same push webhook; a build takes
+        # a few minutes. Checking earlier would test the previous version.
+        run: sleep 420
+      - name: Check production
+        env:
+          URL: ${{ vars.PRODUCTION_URL || 'https://www.d1sruptivos.com' }}
+        # A few attempts: the app may be cold-starting or still switching.
+        run: |
+          for attempt in 1 2 3; do
+            node scripts/check-deploy.mjs production "$URL" && exit 0
+            echo "Attempt $attempt failed; retrying in 60 s"; sleep 60
+          done
+          exit 1
+
+  staging:
+    if: vars.DEPLOY_CHECK_ENABLED == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/develop')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+      - name: Wait for the Hostinger build (push only)
+        if: github.event_name == 'push'
+        run: sleep 420
+      - name: Check staging
+        env:
+          URL: ${{ vars.STAGING_URL || 'https://staging.d1sruptivos.com' }}
+        run: |
+          for attempt in 1 2 3; do
+            node scripts/check-deploy.mjs staging "$URL" && exit 0
+            echo "Attempt $attempt failed; retrying in 60 s"; sleep 60
+          done
+          exit 1
