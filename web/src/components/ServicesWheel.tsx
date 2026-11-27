@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import ServiceIcon from "./ServiceIcon";
 
@@ -9,24 +9,62 @@ const ORBIT = 380;
 const HUB = 380;
 const INTERVAL_MS = 3000;
 const SNAP = "transform 450ms cubic-bezier(0.7, 0, 0.2, 1)";
+// Same breakpoint as WheelStage's `lg:block`: below it the wheel is hidden.
+const SHOWN_QUERY = "(min-width: 64rem)";
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 export default function ServicesWheel({ services }: { services: string[] }) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const [tick, setTick] = useState(0);
   const count = services.length;
   const step = 360 / count;
   const rotation = 180 + tick * step;
   const active = tick % count;
 
+  // Only spin while it can actually be seen: wide enough for WheelStage to
+  // show it, on screen, tab visible and no reduced-motion preference.
+  // Otherwise the interval would re-render every 3 s for nothing (phones,
+  // tablets, scrolled away, background tab).
   useEffect(() => {
-    if (count < 2) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setInterval(() => setTick((t) => t + 1), INTERVAL_MS);
-    return () => clearInterval(id);
+    const root = rootRef.current;
+    if (count < 2 || !root) return;
+
+    const shown = window.matchMedia(SHOWN_QUERY);
+    const reduced = window.matchMedia(REDUCED_MOTION_QUERY);
+    let onScreen = false;
+    let id: ReturnType<typeof setInterval> | undefined;
+
+    const sync = () => {
+      const run = shown.matches && !reduced.matches && onScreen && !document.hidden;
+      if (run && id === undefined) {
+        id = setInterval(() => setTick((t) => t + 1), INTERVAL_MS);
+      } else if (!run && id !== undefined) {
+        clearInterval(id);
+        id = undefined;
+      }
+    };
+
+    const observer = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(root);
+    shown.addEventListener("change", sync);
+    reduced.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+
+    return () => {
+      observer.disconnect();
+      shown.removeEventListener("change", sync);
+      reduced.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+      if (id !== undefined) clearInterval(id);
+    };
   }, [count]);
 
   return (
     <>
-      <div aria-hidden className="relative" style={{ width: SIZE, height: SIZE }}>
+      <div ref={rootRef} aria-hidden className="relative" style={{ width: SIZE, height: SIZE }}>
         <div
           className="absolute inset-0"
           style={{ transform: `rotate(${rotation}deg)`, transition: SNAP }}
