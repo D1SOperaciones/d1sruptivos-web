@@ -15,9 +15,10 @@ export const brand = {
   name: "D1SRUPTIVOS",
   primary: "#0000ff",
   dark: "#1a1a1a",
-  light: "#f4f4f5",
-  muted: "#52525b",
-  border: "#e4e4e7",
+  light: "#d9d9d9",
+  // #1a1a1a at 80% over white (email clients do not support color-mix).
+  muted: "#484848",
+  border: "#d9d9d9",
 } as const;
 
 const fontFamily =

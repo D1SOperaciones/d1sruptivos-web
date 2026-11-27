@@ -205,6 +205,8 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
     const parsed = validation.quoteFieldsSchema.safeParse(input);
     if (!parsed.success) {
       inFlightRef.current = false;
+      setSubmitError(null);
+      setStatus("idle");
       setErrors(validation.toFieldErrors(parsed.error));
       setFocusErrorSignal((n) => n + 1);
       return;
@@ -561,7 +563,7 @@ function Field({
 // Border white/35 = 3.2:1 against the page (WCAG 1.4.11); focus ring comes
 // from the global :focus-visible style.
 function inputClass(hasError: boolean) {
-  return `w-full rounded-xl border bg-text/[0.03] px-4 py-3 text-sm text-text placeholder:text-text/50 transition-colors focus:border-primary-on-dark ${
+  return `w-full rounded-xl border bg-text/[0.03] px-4 py-3 text-sm text-text placeholder:text-text/50 transition-colors focus:border-text ${
     hasError ? "border-red-400" : "border-text/35"
   }`;
 }

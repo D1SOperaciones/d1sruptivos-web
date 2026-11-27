@@ -6,16 +6,12 @@
   --color-bg-light: #d9d9d9;
   --color-white: #ffffff;
   /*
-   * Accessible tints of the brand blue for TEXT on the dark surfaces
-   * (#1a1a1a, #202020, #242424, #2a2a2a). Pure #0000ff on #1a1a1a is ~2:1,
-   * so it stays for backgrounds, buttons, borders and icons only.
-   *  - primary-on-dark:       >= 4.65:1 on every dark surface (normal text, AA).
-   *  - primary-on-dark-large: >= 3.03:1 on every dark surface (large text only:
-   *    >= 24px, or >= 18.66px bold).
-   * On the light surface (#d9d9d9) plain `text-primary` is fine (6.1:1).
+   * Official palette only (Brief: #0000FF, #1A1A1A, #D9D9D9, #FFFFFF).
+   * #0000ff on #1a1a1a is ~2.2:1, so on dark surfaces the blue is used for
+   * backgrounds (white text on it is 8.6:1), buttons, pills, bars,
+   * underlines and glows, never for text. Text highlights on dark use white
+   * plus a blue accent (e.g. `.highlight`). On #d9d9d9 `text-primary` is 6.1:1.
    */
-  --color-primary-on-dark: #8585ff;
-  --color-primary-on-dark-large: #5c5cff;
   /*
    * Height (px) the cookie banner occupies at the bottom of the viewport when
    * it overlaps the bottom-right corner; 0px otherwise. Set at runtime by
@@ -39,7 +35,7 @@
 }
 
 [data-theme="light"] {
-  --color-page: var(--color-white);
+  --color-page: var(--color-bg-light);
   --color-text: var(--color-bg-dark);
 }
 
@@ -61,8 +57,6 @@
 
 @theme inline {
   --color-primary: var(--color-primary);
-  --color-primary-on-dark: var(--color-primary-on-dark);
-  --color-primary-on-dark-large: var(--color-primary-on-dark-large);
   --color-bg-dark: var(--color-bg-dark);
   --color-bg-light: var(--color-bg-light);
   --color-page: var(--color-page);
@@ -146,6 +140,24 @@ body {
       transparent 100%
     );
     mask-image: radial-gradient(65% 65% at 50% 30%, black 0%, transparent 100%);
+  }
+
+  /* White text with a brand-blue underline: the accessible way to highlight
+     a word on dark surfaces without leaving the palette. */
+  .highlight {
+    color: var(--color-text);
+    text-decoration-line: underline;
+    text-decoration-color: var(--color-primary);
+    text-decoration-thickness: 0.12em;
+    text-underline-offset: 0.18em;
+    text-decoration-skip-ink: none;
+  }
+
+  /* Brand-blue halo behind display text (the glyph keeps its own color). */
+  .glow-text {
+    text-shadow:
+      0 0 24px rgba(0, 0, 255, 0.9),
+      0 0 64px rgba(0, 0, 255, 0.6);
   }
 
   .text-balance {
@@ -266,6 +278,14 @@ body {
 .reveal.is-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Without JavaScript the IntersectionObserver never runs: show everything. */
+@media (scripting: none) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

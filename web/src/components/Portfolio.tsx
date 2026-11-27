@@ -57,11 +57,11 @@ export default function Portfolio() {
                   image={project.image}
                   logo={project.cardLogo ?? project.logo}
                   color={project.cardColor ?? project.brandColor}
-                  ink={project.cardInk ?? "#FFFFEE"}
+                  ink={project.cardInk ?? "#FFFFFF"}
                   originalOnHover={project.cardOriginalLogo}
                 />
 
-                <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary-on-dark">
+                <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-text group-hover:underline group-hover:decoration-primary group-hover:decoration-2 group-hover:underline-offset-4">
                   Ver caso completo
                   <Icon
                     name="arrow_forward"

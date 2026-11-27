@@ -189,7 +189,7 @@ export function BrandCard({
       >
         {heading}
       </div>
-      <div style={{ fontSize: 34, color: "#4d4dff", textAlign: "center" }}>{subheading}</div>
+      <div style={{ fontSize: 34, color: LIGHT_TEXT, textAlign: "center" }}>{subheading}</div>
       <div
         style={{
           position: "absolute",

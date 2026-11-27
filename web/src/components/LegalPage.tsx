@@ -14,7 +14,7 @@ function formatDate(isoDate: string): string {
 
 function PendingMarker() {
   return (
-    <span className="inline-flex items-center rounded-md border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 font-mono text-xs font-semibold text-amber-300">
+    <span className="inline-flex items-center rounded-md border border-primary bg-primary px-2 py-0.5 font-mono text-xs font-semibold text-white">
       {LEGAL_PENDING_MARKER}
     </span>
   );
@@ -46,7 +46,7 @@ export default function LegalPage({ doc }: { doc: LegalDocument }) {
         />
 
         <div className="relative mx-auto max-w-5xl">
-          <p className="text-xs font-semibold tracking-widest text-primary-on-dark uppercase">
+          <p className="text-xs font-semibold tracking-widest text-white/70 uppercase">
             Legal
           </p>
           <h1 className="mt-3 text-balance font-heading text-4xl font-bold tracking-tight uppercase sm:text-5xl">
@@ -75,7 +75,7 @@ export default function LegalPage({ doc }: { doc: LegalDocument }) {
                     href={`#${section.id}`}
                     className="-ml-px block border-l border-transparent py-0.5 pl-4 text-white/60 transition-colors hover:border-primary hover:text-white"
                   >
-                    <span className="mr-2 text-primary-on-dark">{index + 1}.</span>
+                    <span className="mr-2 text-white/50">{index + 1}.</span>
                     {section.title}
                   </a>
                 </li>
@@ -86,8 +86,8 @@ export default function LegalPage({ doc }: { doc: LegalDocument }) {
           <article className="max-w-prose space-y-12">
             {sections.map((section, index) => (
               <section key={section.id} id={section.id} className="scroll-mt-24">
-                <h2 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">
-                  <span className="mr-2 text-primary-on-dark">{index + 1}.</span>
+                <h2 className="font-heading text-2xl font-bold tracking-tight uppercase sm:text-3xl">
+                  <span className="mr-2 text-white/50">{index + 1}.</span>
                   {section.title}
                 </h2>
 
@@ -105,7 +105,7 @@ export default function LegalPage({ doc }: { doc: LegalDocument }) {
                         <p className="mt-4 text-xs font-semibold tracking-wide text-white/60 uppercase">
                           Contenido a cubrir
                         </p>
-                        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-white/60 marker:text-primary-on-dark">
+                        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-white/60 marker:text-white/50">
                           {section.checklist.map((item) => (
                             <li key={item}>{item}</li>
                           ))}

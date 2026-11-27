@@ -27,9 +27,9 @@ export default function Footer() {
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
 
       <div className="relative mx-auto max-w-6xl px-6 pt-16 pb-10 sm:pt-20">
-        <h2 className="max-w-2xl font-heading text-4xl leading-tight font-bold sm:text-5xl md:text-6xl">
+        <h2 className="max-w-3xl font-heading text-4xl leading-tight font-bold uppercase sm:text-5xl md:text-6xl">
           Llevando marcas al siguiente nivel desde{" "}
-          <span className="text-primary-on-dark-large">{FOUNDING_YEAR}</span>
+          <span className="highlight">{FOUNDING_YEAR}</span>
         </h2>
 
         <div className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
@@ -141,7 +141,7 @@ export default function Footer() {
         <div className="mt-14 flex flex-col items-center gap-3 border-t border-border pt-6 text-center text-xs text-text/60 sm:flex-row sm:justify-between sm:text-left">
           <p>
             Todos los derechos reservados a{" "}
-            <span className="font-semibold text-primary-on-dark">D1SRUPTIVOS</span>.{" "}
+            <span className="font-semibold text-text">D1SRUPTIVOS</span>.{" "}
             {new Date().getFullYear()}.
           </p>
           <ul data-whatsapp-avoid className="flex flex-wrap justify-center gap-x-5 gap-y-2">

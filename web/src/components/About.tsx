@@ -3,12 +3,12 @@ import Reveal from "./Reveal";
 
 /*
  * width/height = largest rendered size (sm breakpoint), keeping each PNG's
- * aspect ratio (manychat 600x202, kommo 405x177, meta 600x127, shopify
+ * aspect ratio (manychat 576x255, kommo 405x177, meta 600x127, shopify
  * 600x101). next/image builds its 1x/2x srcset from them, so the browser gets
  * a ~150-230px AVIF/WebP instead of the 600px original.
  */
 const partners = [
-  { name: "Manychat Agency Partner", src: "/partners/manychat-partner.png", width: 190, height: 64, className: "h-14 sm:h-16" },
+  { name: "Manychat Agency Partner", src: "/partners/manychat-partner.png", width: 145, height: 64, className: "h-14 sm:h-16" },
   { name: "Kommo Partner", src: "/partners/kommo.png", width: 146, height: 64, className: "h-14 sm:h-16" },
   { name: "Meta", src: "/partners/meta.png", width: 170, height: 36, className: "h-8 sm:h-9" },
   { name: "Shopify Partners", src: "/partners/shopify-partners.png", width: 226, height: 38, className: "h-8 sm:h-[38px]" },

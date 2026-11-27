@@ -58,7 +58,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
   // Text on the brand panel adapts to the brand color (the color never changes).
   const panelTextColor = readableTextOn(project.brandColor);
   const services = project.detailServices ?? project.tags.map((tag) => tagLabels[tag]);
-  const overlapTestimonial = Boolean(project.testimonial && project.webShot);
+  const overlapTestimonial = Boolean(project.testimonial && project.website && project.webShot);
   const testimonialCard = project.testimonial && (
     <div className="relative mx-auto max-w-4xl rounded-2xl border border-border bg-card px-8 py-10 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)] sm:px-14">
       <div aria-hidden="true" className="mb-4 flex justify-center gap-1 text-primary">
@@ -122,7 +122,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
           </Enter>
 
           <Enter delay={80}>
-            <p className="mt-8 text-xs font-semibold tracking-widest text-primary-on-dark uppercase">
+            <p className="mt-8 text-xs font-semibold tracking-widest text-text-secondary uppercase">
               {project.industry}
             </p>
             <h1 className="mt-3 text-balance font-heading text-4xl leading-[1.05] font-bold uppercase sm:text-5xl md:text-6xl">
@@ -141,7 +141,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-text/60">
                 {project.location && (
                   <span className="inline-flex items-center gap-1.5">
-                    <Icon name="location_on" size={18} className="text-primary-on-dark" />
+                    <Icon name="location_on" size={18} className="text-text-secondary" />
                     {project.location}
                   </span>
                 )}
@@ -153,7 +153,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
                     href={project.website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-primary-on-dark transition-colors hover:text-text"
+                    className="inline-flex items-center gap-1 font-semibold text-text underline decoration-primary decoration-2 underline-offset-4 transition-colors hover:decoration-text"
                   >
                     Visitar sitio real
                     <Icon name="arrow_outward" size={18} />
@@ -348,7 +348,7 @@ function ExtraImage({ src, alt }: { src: string; alt: string }) {
       alt={alt}
       width={1200}
       height={1200}
-      sizes="(max-width: 1280px) 100vw, 600px"
+      sizes="(max-width: 639px) calc(100vw - 48px), 430px"
       className="mx-auto h-auto max-h-[420px] w-auto max-w-full"
     />
   );
