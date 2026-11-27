@@ -86,11 +86,11 @@ test.describe("/cotizar anti-spam (UI)", () => {
 
   test("honeypot is hidden from users and assistive tech", async ({ page }) => {
     await openForm(page);
-    const honeypot = page.locator("form input[name='website']");
+    const honeypot = page.locator("form input[name='qf_extra']");
     await expect(honeypot).toHaveAttribute("tabindex", "-1");
     await expect(honeypot).toHaveAttribute("autocomplete", "off");
     await expect(honeypot).not.toBeInViewport();
-    await expect(page.locator("form [aria-hidden='true']").filter({ has: page.locator("input[name='website']") })).toHaveCount(1);
+    await expect(page.locator("form [aria-hidden='true']").filter({ has: page.locator("input[name='qf_extra']") })).toHaveCount(1);
     await expect(page.getByTestId("turnstile-stub")).toHaveAttribute("data-action", "quote");
   });
 
@@ -159,7 +159,7 @@ test.describe("/cotizar quote form", () => {
       email: "qa@example.com",
       services: [expect.any(String)],
       turnstileToken: expect.stringMatching(/^e2e-token-/),
-      website: "",
+      qf_extra: "",
       elapsedMs: expect.any(Number),
     });
     expect(String(captured.body?.idempotencyKey)).toMatch(

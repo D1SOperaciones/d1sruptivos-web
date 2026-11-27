@@ -144,7 +144,7 @@ test.describe("/cotizar with the keyboard only", () => {
     await tabUntil(page, "#quote-name");
     for (let i = 0; i < 20; i++) {
       const info = await activeElementInfo(page);
-      expect(info.name).not.toBe("website");
+      expect(info.name).not.toBe("qf_extra");
       if (info.tag === "button" && info.text.includes("Enviar solicitud")) break;
       await page.keyboard.press("Tab");
     }

@@ -332,7 +332,7 @@ test.describe("POST /api/quote with marketing consent", () => {
         message: "Mensaje de prueba automatizada.",
         idempotencyKey: randomUUID(),
         turnstileToken: "XXXX.DUMMY.TOKEN.XXXX",
-        website: "",
+        qf_extra: "",
         elapsedMs: 8000,
       };
       const first = await api.post("/api/quote", { data });

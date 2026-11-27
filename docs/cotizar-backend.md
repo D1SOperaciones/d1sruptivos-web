@@ -282,7 +282,7 @@ Ningún secreto lleva `NEXT_PUBLIC_`. Comportamiento por entorno:
 | Capa | Dónde | Qué hace | Si falta la cuenta |
 | --- | --- | --- | --- |
 | Cloudflare Turnstile | `cotizar/TurnstileWidget.tsx` + `lib/quote/turnstile.ts` | Widget "Managed" (`action=quote`). El servidor valida el token con `siteverify` (5 s), exige `action=quote` y, en production/staging, `hostname` = `www.d1sruptivos.com` o `d1sruptivos.com`. Tokens de un solo uso. | Local: claves de prueba de Cloudflare. Production/staging: **falla cerrado** (503). |
-| Honeypot | Campo `website` | Oculto; si llega con texto → 400 genérico. | — |
+| Honeypot | Campo `qf_extra` (nombre sin significado para que navegadores y gestores de contraseñas no lo autollenen; `data-1p-ignore`, `data-lpignore`, `data-bwignore`) | Oculto; si llega con texto → 400 genérico. | — |
 | Tiempo mínimo | `elapsedMs` | < 3 s → 400 genérico (señal débil; el filtro fuerte es Turnstile). | — |
 | Rate limit | `lib/quote/rate-limit.ts` | 5 peticiones/hora por IP (hash SHA-256 truncado). 429 + `Retry-After`. | Sin Upstash: memoria por instancia + error en cada envío. Si Upstash falla: **abierto** + error. |
 | IP del cliente | `getClientIp` | Ignora `X-Real-IP`; toma la entrada `TRUSTED_PROXY_HOPS` (1 a 5, 1 por defecto) desde el final de `X-Forwarded-For` y exige que sea una IP válida (si no: `unknown`, cupo compartido). IPv6 se limita por `/64`. La misma IP va al rate limit, a Turnstile y a Meta CAPI. | Verificar el valor en staging (`docs/deploy-hostinger.md`, sección 10). Turnstile sigue siendo la barrera principal. |

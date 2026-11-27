@@ -48,7 +48,7 @@ function validPayload(overrides: Record<string, unknown> = {}): Record<string, u
     message: "Mensaje de prueba automatizada.",
     idempotencyKey: randomUUID(),
     turnstileToken: TEST_TOKEN,
-    website: "",
+    qf_extra: "",
     elapsedMs: 8000,
     ...overrides,
   };
@@ -164,7 +164,7 @@ test.describe("POST /api/quote", () => {
 
   test("filled honeypot is rejected with 400 and nothing is sent", async ({ api: request }) => {
     const res = await request.post(ENDPOINT, {
-      data: validPayload({ website: "https://spam.example" }),
+      data: validPayload({ qf_extra: "https://spam.example" }),
     });
     expect(res.status()).toBe(400);
     const body = await res.json();

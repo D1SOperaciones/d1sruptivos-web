@@ -26,6 +26,7 @@
  */
 import { after, type NextRequest } from "next/server";
 import {
+  QUOTE_HONEYPOT_FIELD,
   QUOTE_MAX_BODY_BYTES,
   QUOTE_MIN_FILL_MS,
   quoteRequestSchema,
@@ -130,7 +131,7 @@ export async function handleQuote(request: NextRequest, deps: QuoteHandlerDeps =
 
   // Bot signals. Same generic 400 as other invalid requests (no hint of which
   // check failed) and nothing is sent.
-  if (quote.website !== "") {
+  if (quote[QUOTE_HONEYPOT_FIELD] !== "") {
     logQuote("warn", "honeypot filled, rejected", { key: quote.idempotencyKey });
     return jsonError(400, "invalid_request", GENERIC_INVALID);
   }

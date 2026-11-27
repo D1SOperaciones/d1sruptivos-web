@@ -462,7 +462,8 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
 
       {/*
         Honeypot: off-screen (not display:none, which some bots skip), hidden
-        from assistive tech and out of the tab order. Must stay empty.
+        from assistive tech and out of the tab order. Must stay empty. The
+        data-* attributes tell 1Password, LastPass and Bitwarden to skip it.
       */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
         <label>
@@ -472,6 +473,10 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
             name={QUOTE_HONEYPOT_FIELD}
             tabIndex={-1}
             autoComplete="off"
+            data-1p-ignore=""
+            data-lpignore="true"
+            data-bwignore=""
+            data-form-type="other"
             value={honeypot}
             onChange={(e) => setHoneypot(e.target.value)}
           />
