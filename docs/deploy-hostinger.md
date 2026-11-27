@@ -39,7 +39,7 @@ Hostinger Business incluye **Node.js Web Apps** (en hPanel aparecen como *Web Ap
 | Rama de staging | `develop` → `https://staging.d1sruptivos.com` |
 | Root directory | **`web`** |
 | Framework | Next.js 16 (preset **Next.js**, `app_type: next`) |
-| Node.js | **24** (igual que `engines.node` en `web/package.json`) |
+| Node.js | **26** (igual que `engines.node` en `web/package.json`) |
 | Gestor de paquetes | npm (detectado por `web/package-lock.json`) |
 | Build | script `build` (`npm run build` = `next build` + `postbuild` que copia `public/` y `.next/static` junto a `server.js`) |
 | Output directory | `.next` |
@@ -79,7 +79,7 @@ Flujo de trabajo: las ramas `feat/web-*` se mergean por PR a `develop` (se publi
    | Framework preset | **Next.js** |
    | Branch | **`main`** |
    | Root directory | **`web`** |
-   | Node.js version | **24** |
+   | Node.js version | **26** (si el selector aún no la ofrece, avisar antes de desplegar: `engines.node` exige 26.x) |
    | Build command | **`npm run build`** (script `build`) |
    | Package manager | **npm** |
    | Output directory | **`.next`** |
@@ -168,7 +168,7 @@ Sin `APP_ENV` el código asume `development`: `robots.txt` le diría a Google qu
 
 ## 7. Verificar un deploy
 
-Desde `web/` (Node 24):
+Desde `web/` (Node 26):
 
 ```bash
 node scripts/check-deploy.mjs production https://www.d1sruptivos.com

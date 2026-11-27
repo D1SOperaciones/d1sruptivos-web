@@ -18,7 +18,7 @@ Tiempo estimado: 15-20 minutos. No requiere tocar DNS (eso es `docs/dominio-dns.
 | Rama de producción | `main` |
 | Root Directory | **`web`** (la app NO está en la raíz del repo) |
 | Framework | Next.js 16.3.4 (Vercel lo detecta solo) |
-| Node.js | 24.x (fijado en `web/package.json` → `engines.node`) |
+| Node.js | 26.x (fijado en `web/package.json` → `engines.node`) |
 | Gestor de paquetes | npm (Vercel lo detecta por `web/package-lock.json` y usa `npm ci`/`npm install`) |
 | Dominio canónico | `https://www.d1sruptivos.com` (se conecta en la tarjeta de dominio) |
 
@@ -59,7 +59,7 @@ En **Project → Settings**:
 
 1. **Build and Deployment**
    - Root Directory: `web`.
-   - Node.js Version: 24.x. (Aunque aquí diga otra, `engines.node: "24.x"` en `web/package.json` tiene prioridad.)
+   - Node.js Version: 26.x. (Aunque aquí diga otra, `engines.node: "26.x"` en `web/package.json` tiene prioridad.)
 2. **Git**
    - Production Branch: `main`.
    - Con esto, cualquier push o merge a `main` publica en producción, y **cualquier otra rama o PR genera un Preview Deployment** con su propia URL (comportamiento por defecto de Vercel; no hay que activar nada).
