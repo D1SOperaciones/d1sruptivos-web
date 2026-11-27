@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { socialLinks } from "@/lib/data";
 import CookiePreferencesButton from "@/components/consent/CookiePreferencesButton";
+import CurrentYear from "@/components/CurrentYear";
 import {
   CONTACT_EMAIL,
   CONTACT_PHONE,
@@ -142,7 +143,7 @@ export default function Footer() {
           <p>
             Todos los derechos reservados a{" "}
             <span className="font-semibold text-text">D1SRUPTIVOS</span>.{" "}
-            {new Date().getFullYear()}.
+            <CurrentYear buildYear={new Date().getFullYear()} />.
           </p>
           <ul data-whatsapp-avoid className="flex flex-wrap justify-center gap-x-5 gap-y-2">
             {legalLinks.map((link) => (
