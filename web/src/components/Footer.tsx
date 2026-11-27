@@ -14,6 +14,11 @@ const navLinks = [
   { href: "/equipo", label: "Equipo" },
 ];
 
+const legalLinks = [
+  { href: "/aviso-de-privacidad", label: "Aviso de privacidad" },
+  { href: "/terminos", label: "Términos de uso" },
+];
+
 export default function Footer() {
   return (
     <footer className="relative overflow-hidden rounded-tr-[80px] bg-bg-dark sm:rounded-tr-[160px] lg:rounded-tr-[280px]">
@@ -130,10 +135,21 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-14 border-t border-white/10 pt-6 text-center text-xs text-white/40">
-          Todos los derechos reservados a{" "}
-          <span className="font-semibold text-primary">D1SRUPTIVOS</span>.{" "}
-          {new Date().getFullYear()}.
+        <div className="mt-14 flex flex-col items-center gap-3 border-t border-white/10 pt-6 text-center text-xs text-white/40 sm:flex-row sm:justify-between sm:text-left">
+          <p>
+            Todos los derechos reservados a{" "}
+            <span className="font-semibold text-primary">D1SRUPTIVOS</span>.{" "}
+            {new Date().getFullYear()}.
+          </p>
+          <ul className="flex gap-5">
+            {legalLinks.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className="transition-colors hover:text-white">
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </footer>
