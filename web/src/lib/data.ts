@@ -397,7 +397,7 @@ export const caseStudies: CaseStudy[] = [
     brandColor: "#303030",
     location: "Monterrey, Nuevo León — COMEXI Latinoamericana",
     clientSince: 2025,
-    website: "https://www.comexi.com/",
+    website: "https://comexi.com/",
     detailServices: [
       "Contenido para Facebook y LinkedIn",
       "Copywriting B2B industrial",
