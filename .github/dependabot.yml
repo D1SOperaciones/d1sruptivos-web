@@ -6,6 +6,8 @@ updates:
   # The Next.js app lives in /web.
   - package-ecosystem: "npm"
     directory: "/web"
+    # Updates land on staging first (develop -> staging, main -> production).
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -37,6 +39,7 @@ updates:
   # up to date. Every Dependabot PR runs ci.yml (lint, build, E2E).
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "develop"
     schedule:
       interval: "monthly"
     commit-message:
