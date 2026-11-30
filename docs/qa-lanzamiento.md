@@ -9,6 +9,18 @@ Gate de lanzamiento del sitio D1SRUPTIVOS (tarjeta 🟠 "QA final y checklist de
 
 Leyenda: ✅ verificado con evidencia · ❌ falla / bloqueante · ⏳ Pendiente humano.
 
+> **Actualización 2026-11-30** (PR #14 → `develop`, CI verde). El resto del documento es el registro del gate del 2026-10-02; esto es lo que cambió desde entonces:
+>
+> - **Node 26** (antes 24.19.0): `engines.node`, CI y guías. Build, lint y E2E verdes con Node 26.
+> - **Resuelto 3.c.2 (Luam sin tildes):** se reconstruyeron Á É Í Ó Ú Ü en `Luam-Bold.otf` (`web/scripts/fix-luam-accents.py`). ⏳ Confirmar que la licencia de la fuente permite modificarla.
+> - **Resuelto 3.c.8:** ya no queda `RESEND_API_KEY` en `deploy-env.ts`; `correo-spf-dkim-dmarc.md` ya no describe Resend.
+> - **Resuelto 3.c.9:** el caso COMEXI enlaza a `https://comexi.com/`.
+> - **`/cotizar` endurecido:** honeypot renombrado a `qf_extra` (el autollenado podía rechazar leads), chequeo de `Origin` tolerante al proxy de Hostinger, rate limit en dos cubetas (5 envíos válidos/h + 30 intentos/h). Tests: `e2e/quote-limits.spec.ts`. ⏳ Verificar el origen en staging (`deploy-hostinger.md` §10).
+> - **Paleta oficial** únicamente; año del footer dinámico; contenido con `Reveal` visible sin JavaScript.
+> - **3.c.12 (`/contacto/` en 2 saltos):** se mantiene; ambos saltos son permanentes y es el comportamiento estándar documentado en `redirecciones-301.md`.
+> - Dependabot abre sus PRs contra `develop` (antes `main`).
+> - Siguen abiertos: H1–H15, 3.c.1, 3.c.3–3.c.7, 3.c.10, 3.c.11, 3.c.13.
+
 ---
 
 ## 1. Checklist de la tarjeta
