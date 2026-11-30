@@ -2,7 +2,8 @@
  * Sentry settings shared by playwright.config.ts (build env) and the specs.
  *
  * Default: a FAKE SaaS-shaped DSN, so the browser SDK is enabled and posts to
- * the same-origin tunnel `/monitoring?o=1&p=1`. The shared fixtures stub that
+ * the same-origin tunnel `/monitoring` (`?o=1&p=1` before @sentry/nextjs
+ * 11.19; from 11.19 the DSN travels in the envelope header). The shared fixtures stub that
  * route: nothing ever reaches sentry.io. The server SDK is disabled in E2E
  * (`SENTRY_DISABLE_SERVER=1`), so the Node server never calls Sentry either.
  *
