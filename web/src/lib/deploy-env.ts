@@ -39,7 +39,6 @@ export interface EnvCheckResult {
 
 /** Secrets that only a real deployment has. Their presence = "deploying". */
 const DEPLOY_SECRET_KEYS = [
-  "RESEND_API_KEY",
   "SMTP_PASS",
   "TURNSTILE_SECRET_KEY",
   "UPSTASH_REDIS_REST_URL",

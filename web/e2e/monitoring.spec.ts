@@ -166,7 +166,7 @@ test.describe("Sentry helpers (unit)", () => {
       key: KEY,
       error: "Error: rejected recipient ana@empresa.com",
       emailDelivered: true,
-      missing: ["RESEND_API_KEY"],
+      missing: ["SMTP_PASS"],
       lead: { name: "A***", email: "a***@empresa.com", company: "Empresa" },
     });
     expect(report.message).toBe("[quote] CRM webhook failed");
@@ -176,7 +176,7 @@ test.describe("Sentry helpers (unit)", () => {
       key: KEY,
       error: "Error: rejected recipient [email]",
       emailDelivered: true,
-      missing: ["RESEND_API_KEY"],
+      missing: ["SMTP_PASS"],
     });
     expect(JSON.stringify(report)).not.toContain("Empresa");
   });
