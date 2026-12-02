@@ -8,7 +8,11 @@
  * No Session Replay. See docs/monitoreo.md.
  */
 import { loadSentry, onSentryRouterTransitionStart } from "@/lib/monitoring/client";
+import { applySentryInjectedValues } from "@/lib/monitoring/injected-values";
 
+// Values Sentry's build loader used to inject (tunnel path, route manifest;
+// see lib/monitoring/sentry-build.ts). Must run before the SDK initializes.
+applySentryInjectedValues(process.env.SENTRY_INJECTED_CLIENT_VALUES);
 void loadSentry();
 
 export const onRouterTransitionStart = onSentryRouterTransitionStart;
