@@ -11,7 +11,7 @@ Leyenda: ✅ verificado con evidencia · ❌ falla / bloqueante · ⏳ Pendiente
 
 > **Actualización 2026-11-30** (PR #14 → `develop`, CI verde). El resto del documento es el registro del gate del 2026-10-02; esto es lo que cambió desde entonces:
 >
-> - **Node 26** (antes 24.19.0): `engines.node`, CI y guías. Build, lint y E2E verdes con Node 26.
+> - **Node:** producción sigue en **Node 24** (`engines.node`), porque el selector de Hostinger solo ofrece 24. El CI corre la suite completa en Node 24 y además compila y pasa lint en Node 26, para cambiar en cuanto Hostinger lo ofrezca.
 > - **Resuelto 3.c.2 (Luam sin tildes):** se reconstruyeron Á É Í Ó Ú Ü en `Luam-Bold.otf` (`web/scripts/fix-luam-accents.py`). ⏳ Confirmar que la licencia de la fuente permite modificarla.
 > - **Resuelto 3.c.8:** ya no queda `RESEND_API_KEY` en `deploy-env.ts`; `correo-spf-dkim-dmarc.md` ya no describe Resend.
 > - **Resuelto 3.c.9:** el caso COMEXI enlaza a `https://comexi.com/`.
@@ -189,7 +189,7 @@ Los huecos de galería de los casos ya no se pintan (rediseño `feat/web-redesig
 | # | Qué | Responsable |
 | --- | --- | --- |
 | H1 | **DNS y SSL:** `d1sruptivos.com` en Namecheap → Hostinger (`www` primario; el apex lo redirige la app), SSL emitido y "Force HTTPS" activo en hPanel. Staging: `staging.d1sruptivos.com`. | Armando + infra-devops |
-| H2 | **Hostinger:** 2 Web Apps Node.js (producción ← `main`, staging ← `develop`; el plan debe permitir 2), Node 26, y en cada app `APP_ENV` (`production` / `staging`) y `NEXT_PUBLIC_SITE_URL`. Sin `APP_ENV` el build falla a propósito. | Armando + infra-devops |
+| H2 | **Hostinger:** 2 Web Apps Node.js (producción ← `main`, staging ← `develop`; el plan debe permitir 2), Node 24, y en cada app `APP_ENV` (`production` / `staging`) y `NEXT_PUBLIC_SITE_URL`. Sin `APP_ENV` el build falla a propósito. | Armando + infra-devops |
 | H3 | **GoHighLevel:** Private Integration (`GHL_PRIVATE_TOKEN`, `GHL_LOCATION_ID`, `GHL_PIPELINE_ID`, `GHL_PIPELINE_STAGE_ID`), campos personalizados, etapa "Nuevo lead web", workflows "Lead web" + "Quitar tag confirmación" con los controles anti-reenvío (`cotizar-backend.md` §3 y §6.1) y `GHL_WEBHOOK_URL` (plan B, recomendado). | Armando |
 | H4 | **Turnstile real:** `NEXT_PUBLIC_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` (hostnames www, apex y staging). Sin ellos, `/cotizar` responde 503. Recomendado: Upstash (`UPSTASH_REDIS_REST_URL/TOKEN`); sin él el límite es en memoria y production registra un error en cada envío. | Armando |
 | H5 | **Correo de respaldo SMTP** (recomendado, sin él una caída de GHL pierde leads): `SMTP_HOST/PORT/SECURE/USER/PASS` (contraseña de aplicación), `QUOTE_FALLBACK_FROM`, `QUOTE_TO_EMAIL`. | Armando |
