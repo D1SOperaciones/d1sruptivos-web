@@ -40,6 +40,15 @@ const nextConfig: NextConfig = {
   },
   // Do not advertise the framework (X-Powered-By: Next.js).
   poweredByHeader: false,
+  experimental: {
+    // Turbopack runs webpack loaders (Sentry's valueInjectionLoader on
+    // instrumentation*.ts) and PostCSS (Tailwind) in Node.js. By default it
+    // spawns a pool of child processes and talks to them over local sockets;
+    // Hostinger's shared hosting kills them ("node process exited before we
+    // could connect to it"), so the build failed. Worker threads run the same
+    // work inside the build process. See docs/deploy-hostinger.md.
+    turbopackPluginRuntimeStrategy: "workerThreads",
+  },
   ...(declaredAppEnv ? { env: { NEXT_PUBLIC_APP_ENV: declaredAppEnv } } : {}),
   async headers() {
     return [
