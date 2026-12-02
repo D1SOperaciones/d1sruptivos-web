@@ -208,6 +208,7 @@ Así nada llega a Hostinger sin pasar CI.
 - **CDN de Hostinger:** sitio → **Performance → CDN**. Cachea solo archivos estáticos (imágenes, CSS, JS, fuentes); el HTML y `/api/*` siempre van al servidor. Tras activarlo, vuelve a probar el formulario y revisa la sección 10 (IP real). Si se purga, no hay que redesplegar.
 - **Escaneo de vulnerabilidades:** Hostinger puede abrir PRs automáticos de dependencias; trátalos como los de Dependabot (pasan por CI y se revisan).
 - **Respaldos:** ver `README.md` → Rollback.
+- **Build: "node process exited before we could connect to it":** Turbopack corre loaders de webpack (el `valueInjectionLoader` de Sentry en `instrumentation*.ts`) y PostCSS (Tailwind) en Node. Por defecto abre procesos hijos y les habla por sockets locales; el hosting compartido los mata y el build falla con `Reading source code for parsing failed … creating new process`. Por eso `web/next.config.ts` fija `experimental.turbopackPluginRuntimeStrategy: "workerThreads"` (mismo trabajo en hilos dentro del proceso del build). **No quitarlo.** Si el error reaparece tras actualizar Next.js, revisar que la opción siga existiendo en `node_modules/next/dist/server/config-shared.d.ts`.
 
 ## 10. IP real del visitante (rate limit de `/cotizar`)
 
