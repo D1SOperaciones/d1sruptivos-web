@@ -9,6 +9,18 @@ Gate de lanzamiento del sitio D1SRUPTIVOS (tarjeta 🟠 "QA final y checklist de
 
 Leyenda: ✅ verificado con evidencia · ❌ falla / bloqueante · ⏳ Pendiente humano.
 
+> **Actualización 2026-11-30** (PR #14 → `develop`, CI verde). El resto del documento es el registro del gate del 2026-10-02; esto es lo que cambió desde entonces:
+>
+> - **Node:** producción sigue en **Node 24** (`engines.node`), porque el selector de Hostinger solo ofrece 24. El CI corre la suite completa en Node 24 y además compila y pasa lint en Node 26, para cambiar en cuanto Hostinger lo ofrezca.
+> - **Resuelto 3.c.2 (Luam sin tildes):** se reconstruyeron Á É Í Ó Ú Ü en `Luam-Bold.otf` (`web/scripts/fix-luam-accents.py`). ⏳ Confirmar que la licencia de la fuente permite modificarla.
+> - **Resuelto 3.c.8:** ya no queda `RESEND_API_KEY` en `deploy-env.ts`; `correo-spf-dkim-dmarc.md` ya no describe Resend.
+> - **Resuelto 3.c.9:** el caso COMEXI enlaza a `https://comexi.com/`.
+> - **`/cotizar` endurecido:** honeypot renombrado a `qf_extra` (el autollenado podía rechazar leads), chequeo de `Origin` tolerante al proxy de Hostinger, rate limit en dos cubetas (5 envíos válidos/h + 30 intentos/h). Tests: `e2e/quote-limits.spec.ts`. ⏳ Verificar el origen en staging (`deploy-hostinger.md` §10).
+> - **Paleta oficial** únicamente; año del footer dinámico; contenido con `Reveal` visible sin JavaScript.
+> - **3.c.12 (`/contacto/` en 2 saltos):** se mantiene; ambos saltos son permanentes y es el comportamiento estándar documentado en `redirecciones-301.md`.
+> - Dependabot abre sus PRs contra `develop` (antes `main`).
+> - Siguen abiertos: H1–H15, 3.c.1, 3.c.3–3.c.7, 3.c.10, 3.c.11, 3.c.13.
+
 ---
 
 ## 1. Checklist de la tarjeta
@@ -18,9 +30,9 @@ Leyenda: ✅ verificado con evidencia · ❌ falla / bloqueante · ⏳ Pendiente
 | 🔴 Tarjeta | Código / docs | Estado | Falta (humano) |
 | --- | --- | --- | --- |
 | Dominio + SSL + `www` primario | `src/lib/domains.ts` + `host-redirects.ts`: 301 por host apex → `https://www.d1sruptivos.com` conservando ruta y query; las rutas legadas en el apex saltan directo a su destino nuevo (1 salto). Cero `tu-dominio` en `src/` y HTML. Guía `docs/dominio-dns.md`. | ✅ código · ⏳ DNS | DNS de Namecheap → Hostinger, SSL emitido y "Force HTTPS" en hPanel. |
-| Deploy a producción (Hostinger) | `docs/deploy-hostinger.md`; build standalone + `postbuild` (`prepare-standalone.mjs`); salvaguarda `deploy-env.ts` (build falla sin `APP_ENV` en un deploy; error ruidoso si runtime y build no coinciden); staging con `Disallow` + `X-Robots-Tag: noindex, nofollow`. `.env.example` documentado (scope, entorno, responsable). | ✅ código · ⏳ cuenta | 2 Web Apps en hPanel (plan Business), rama `develop`, variables por app. |
+| Deploy a producción (Hostinger) | `docs/deploy-hostinger.md`; build standalone + `postbuild` (`prepare-standalone.mjs`); salvaguarda `deploy-env.ts` (build falla sin `APP_ENV` en un deploy; error ruidoso si runtime y build no coinciden); staging con `Disallow` + `X-Robots-Tag: noindex, nofollow`. `.env.example` documentado (scope, entorno, responsable). | ✅ código · ⏳ cuenta | 2 Web Apps en hPanel (plan Unlimited), rama `develop`, variables por app. |
 | Backend real de `/cotizar` | `POST /api/quote` → GHL API v2 (upsert de contacto + oportunidad) → webhook GHL (plan B) → correo de respaldo SMTP. Confirmación al prospecto la manda el workflow de GHL. Modo estricto en production/staging (503 sin canal o sin Turnstile real). | ✅ | Cuenta GHL configurada y 3 envíos reales (1.3). |
-| Antispam en `/cotizar` | Turnstile en servidor, honeypot, tiempo mínimo 3 s, rate limit 5/h por IP (IP = entrada N desde la derecha de `X-Forwarded-For`, `TRUSTED_PROXY_HOPS`; IPv6 por /64), controles anti-reenvío en GHL (`cotizar-backend.md` §6.1). | ✅ | Llaves Turnstile reales; verificar `TRUSTED_PROXY_HOPS` en staging. |
+| Antispam en `/cotizar` | Turnstile en servidor, honeypot, tiempo mínimo 3 s, rate limit 5 envíos válidos/h + 30 intentos/h por IP (IP = entrada N desde la derecha de `X-Forwarded-For`, `TRUSTED_PROXY_HOPS`; IPv6 por /64), controles anti-reenvío en GHL (`cotizar-backend.md` §6.1). | ✅ | Llaves Turnstile reales; verificar `TRUSTED_PROXY_HOPS` en staging. |
 | SPF / DKIM / DMARC | Guía `docs/correo-spf-dkim-dmarc.md` (**desactualizada: aún describe Resend**, ver 3.c). | ⏳ | Dominio de envío en GHL (LC Email) + SPF/DKIM/DMARC. |
 | Aviso de privacidad y Términos | Estructura con `[PENDIENTE: abogado]` (10 por página); `noindex, follow` y fuera del sitemap. | ✅ estructura · ❌ texto | **Texto legal del abogado.** |
 | Banner de cookies | Consent Mode v2 (todo `denied`), banner SSR, preferencias reabribles; sin consentimiento, 0 requests a Google/Meta. | ✅ | Validar el copy con el abogado. |

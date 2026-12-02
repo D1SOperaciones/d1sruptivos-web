@@ -60,12 +60,12 @@ export default function Hero() {
 
         <Enter delay={140}>
           <h1 className="text-balance font-heading text-6xl leading-[0.95] font-bold tracking-tight uppercase sm:text-7xl md:text-8xl">
-            D<span className="text-primary-on-dark-large">1</span>SRUPTIVOS
+            D<span className="text-primary glow-text">1</span>SRUPTIVOS
           </h1>
         </Enter>
 
         <Enter delay={220}>
-          <p className="mt-5 text-2xl font-medium text-primary-on-dark-large sm:text-3xl">
+          <p className="mt-5 text-2xl font-medium text-text sm:text-3xl">
             Te impulsamos al éxito
           </p>
         </Enter>

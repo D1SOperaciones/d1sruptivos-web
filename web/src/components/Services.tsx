@@ -22,7 +22,7 @@ export default function Services() {
           </h2>
           <p className="mx-auto mt-6 max-w-xl text-center text-lg text-text/60">
             Todo lo que tu marca necesita para pasar de invisible a{" "}
-            <span className="text-primary-on-dark">D1SRUPTIVA</span>
+            <span className="highlight font-semibold">D1SRUPTIVA</span>
           </p>
         </Reveal>
 

@@ -10,7 +10,7 @@ El DNS y el SSL están en `docs/dominio-dns.md`. El rollback está en el `README
 
 ## 0. Cómo funciona (y por qué así)
 
-Hostinger Business incluye **Node.js Web Apps** (en hPanel aparecen como *Web Apps*). Según su documentación oficial (actualizada en sep 2026):
+El plan **Unlimited** de Hostinger (elegido el 2 dic 2026) incluye **Node.js Web Apps** (en hPanel aparecen como *Web Apps*). Según su documentación oficial (actualizada en sep 2026):
 
 - **Next.js nativo:** Hostinger detecta Next.js, construye en su servidor (`npm ci` + `npm run build`) y arranca el servidor *standalone* por su cuenta. Agrega `output: "standalone"` antes del build (nosotros ya lo tenemos en `web/next.config.ts`, así que no cambia nada). Pide que `next.config` exporte un **objeto**, no una función (cumplido).
 - **Deploy desde GitHub:** con la *Hostinger GitHub App* (repos privados incluidos). Cada push a la rama conectada dispara un build automático por webhook. Hay una rama por app.
@@ -39,7 +39,7 @@ Hostinger Business incluye **Node.js Web Apps** (en hPanel aparecen como *Web Ap
 | Rama de staging | `develop` → `https://staging.d1sruptivos.com` |
 | Root directory | **`web`** |
 | Framework | Next.js 16 (preset **Next.js**, `app_type: next`) |
-| Node.js | **24** (igual que `engines.node` en `web/package.json`) |
+| Node.js | **24** (igual que `engines.node` en `web/package.json`; es lo único que ofrece hoy el selector de Hostinger. El CI también compila con Node 26 para cambiar en cuanto esté disponible) |
 | Gestor de paquetes | npm (detectado por `web/package-lock.json`) |
 | Build | script `build` (`npm run build` = `next build` + `postbuild` que copia `public/` y `.next/static` junto a `server.js`) |
 | Output directory | `.next` |
@@ -101,7 +101,7 @@ Repite la sección 3 con estos cambios:
 | Variables | columna *Staging* de la sección 5 (`APP_ENV=staging`) |
 
 - Si hPanel no permite usar un subdominio como sitio nuevo, crea la app con un **subdominio gratis** `*.hostingersite.com` y pon esa URL en `NEXT_PUBLIC_SITE_URL` de staging (y en la variable `STAGING_URL` del paso 7). Anótalo en Trello.
-- El plan Business incluye un número limitado de Web Apps; necesitamos **2**. Si el panel no deja crear la segunda, revisar el plan con Hostinger. **Pendiente humano.**
+- Necesitamos **2** Web Apps. El plan Unlimited incluye sitios ilimitados; si el panel no deja crear la segunda, revisar con Hostinger. **Pendiente humano.**
 - Staging **nunca** se indexa: `robots.txt` bloquea todo y cada respuesta lleva `X-Robots-Tag: noindex, nofollow` (lo decide `APP_ENV=staging` en el build).
 
 ---
@@ -208,6 +208,7 @@ Así nada llega a Hostinger sin pasar CI.
 - **CDN de Hostinger:** sitio → **Performance → CDN**. Cachea solo archivos estáticos (imágenes, CSS, JS, fuentes); el HTML y `/api/*` siempre van al servidor. Tras activarlo, vuelve a probar el formulario y revisa la sección 10 (IP real). Si se purga, no hay que redesplegar.
 - **Escaneo de vulnerabilidades:** Hostinger puede abrir PRs automáticos de dependencias; trátalos como los de Dependabot (pasan por CI y se revisan).
 - **Respaldos:** ver `README.md` → Rollback.
+- **Build: "node process exited before we could connect to it":** Turbopack corre loaders de webpack (el `valueInjectionLoader` de Sentry en `instrumentation*.ts`) y PostCSS (Tailwind) en Node. Por defecto abre procesos hijos y les habla por sockets locales; el hosting compartido los mata y el build falla con `Reading source code for parsing failed … creating new process`. Por eso `web/next.config.ts` fija `experimental.turbopackPluginRuntimeStrategy: "workerThreads"` (mismo trabajo en hilos dentro del proceso del build). En ese modo Turbopack puede cruzar tareas entre tipos de worker (en CI: PostCSS recibió `instrumentation.ts`), así que `moveSentryLoadersToEnv` (`web/src/lib/monitoring/sentry-build.ts`) quita los loaders de Sentry y pasa sus valores (ruta del túnel `/monitoring`, manifiesto de rutas) por `env`; solo queda el worker de PostCSS. **No quitar ninguna de las dos cosas.** Si el error reaparece tras actualizar Next.js, revisar que la opción siga existiendo en `node_modules/next/dist/server/config-shared.d.ts`.
 
 ## 10. IP real del visitante (rate limit de `/cotizar`)
 
@@ -226,6 +227,22 @@ En Hostinger la app no recibe la conexión del visitante: recibe la del proxy we
 `getClientIp` (`web/src/lib/quote/rate-limit.ts`) ya implementa esto: ignora `X-Real-IP` y toma la entrada `N` desde el final de `X-Forwarded-For`, con `N` = variable de servidor `TRUSTED_PROXY_HOPS` (1 por defecto). Si la verificación muestra otra cosa, ajustar esa variable en hPanel (no requiere cambiar código).
 
 Detalles: `TRUSTED_PROXY_HOPS` solo acepta un entero de 1 a 5 (otro valor → 1 y un aviso en el log). La entrada elegida debe ser una IP válida (se quitan puerto, corchetes IPv6 y `::ffff:`); si no lo es, la IP queda como `unknown` (todos esos envíos comparten un mismo cupo) y en production/staging se registra `[quote] client IP unavailable`. Si ese aviso aparece en Runtime Logs, el valor de `TRUSTED_PROXY_HOPS` está mal o el proxy dejó de mandar `X-Forwarded-For`. Las IPv6 se limitan por bloque `/64`. La misma IP va a Turnstile (`remoteip`) y a Meta CAPI (`client_ip_address`).
+
+### Verificar el chequeo de origen (`/api/quote`)
+
+El servidor rechaza con 403 un `Origin` que no sea el sitio. Acepta el host público aunque el proxy reescriba `Host`, pero confirmarlo una vez en staging (y otra si se activa la CDN):
+
+```bash
+curl -s -X POST https://staging.d1sruptivos.com/api/quote -H "Origin: https://staging.d1sruptivos.com" -H "Content-Type: application/json" -d '{}'
+```
+
+Debe responder **400** (`validation_failed`), no 403. Y con un origen ajeno debe responder 403:
+
+```bash
+curl -s -X POST https://staging.d1sruptivos.com/api/quote -H "Origin: https://evil.example" -H "Content-Type: application/json" -d '{}'
+```
+
+Si el primero da 403, revisar que `NEXT_PUBLIC_SITE_URL` de esa app sea exactamente el dominio con el que se abre el sitio.
 
 ## 11. Plan B: Vercel
 

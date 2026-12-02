@@ -19,22 +19,23 @@ Cómo llega una cotización del sitio a GoHighLevel (GHL), qué hay que configur
 2. Genera una clave de idempotencia (UUID v4) **una vez por formulario** y la reutiliza en cada reintento.
 3. Adjunta la atribución de primer contacto (`attribution`, ver sección 8).
 4. `POST /api/quote`. El servidor, en este orden:
-   1. Exige `application/json` (415) y mismo origen si viene `Origin` (403).
-   2. Rate limit: 5 peticiones por hora por IP (429 con `Retry-After`).
+   1. Exige `application/json` (415) y mismo origen si viene `Origin` (403). Se acepta el host de la petición (primer valor de `X-Forwarded-Host` o, sin él, `Host`) **y** el sitio público (`SITE_URL` y su gemelo con/sin `www`), así el formulario sigue funcionando si el proxy de Hostinger reescribe `Host`.
+   2. Límite anti-flood: 30 peticiones por hora por IP, cuenten o no como envío (429 con `Retry-After`).
    3. Lee como máximo 16 KB (413) y exige JSON válido (400).
    4. Valida con el mismo schema en modo estricto: claves desconocidas → 400; errores por campo → 400 con `fieldErrors` en español. La atribución es **tolerante**: un valor raro se descarta, nunca rechaza el lead.
    5. Honeypot lleno o envío en menos de 3 s → 400 genérico (sin enviar nada).
    6. Revisa la configuración. Production/staging sin ningún canal o sin Turnstile real → 503.
    7. Verifica el token de Turnstile con Cloudflare (400 si es inválido/vacío; 503 si Cloudflare no responde).
-   8. "Reclama" la clave de idempotencia (sección 9).
-   9. Cadena de entrega (sección 2). Si ningún canal tomó el lead → 502 y libera la clave para que el reintento funcione.
-   10. Después de responder (`after()`): etiquetas + nota en GHL (solo vía API) y el `Lead` de Meta CAPI (solo con consentimiento de marketing; `docs/meta-pixel-capi.md`).
+   8. "Reclama" la clave de idempotencia (sección 9). Un duplicado responde aquí y no consume cupo.
+   9. Rate limit de envíos: 5 envíos **válidos y nuevos** por hora por IP (429 con `Retry-After`; libera la clave para reintentar después). Los errores de campos, los tokens de Turnstile expirados y los reintentos con la misma clave no gastan este cupo.
+   10. Cadena de entrega (sección 2). Si ningún canal tomó el lead → 502 y libera la clave para que el reintento funcione.
+   11. Después de responder (`after()`): etiquetas + nota en GHL (solo vía API) y el `Lead` de Meta CAPI (solo con consentimiento de marketing; `docs/meta-pixel-capi.md`).
 5. La UI muestra `Enviando...` (botón deshabilitado) → éxito, o un aviso de error con el botón `Reintentar envío`. El aviso de privacidad está junto al botón.
 
 ### ¿Por qué Route Handler y no Server Action?
 
 - Necesitamos **códigos HTTP reales** (400, 413, 415, 429, 502, 503) para la UI, los tests y para probar con `curl`. Una Server Action siempre responde 200 con un payload RSC y se invoca por un ID interno: no hay URL estable para auditarla.
-- El Route Handler no tiene el límite de 1 MB ni la verificación de `Origin` de las Server Actions, así que **están hechos a mano**: límite de 16 KB leyendo el stream y comparación `Origin`/`Host`.
+- El Route Handler no tiene el límite de 1 MB ni la verificación de `Origin` de las Server Actions, así que **están hechos a mano**: límite de 16 KB leyendo el stream y comparación de `Origin` con el host de la petición y con `SITE_URL`.
 
 ### Respuestas del endpoint
 
@@ -282,9 +283,9 @@ Ningún secreto lleva `NEXT_PUBLIC_`. Comportamiento por entorno:
 | Capa | Dónde | Qué hace | Si falta la cuenta |
 | --- | --- | --- | --- |
 | Cloudflare Turnstile | `cotizar/TurnstileWidget.tsx` + `lib/quote/turnstile.ts` | Widget "Managed" (`action=quote`). El servidor valida el token con `siteverify` (5 s), exige `action=quote` y, en production/staging, `hostname` = `www.d1sruptivos.com` o `d1sruptivos.com`. Tokens de un solo uso. | Local: claves de prueba de Cloudflare. Production/staging: **falla cerrado** (503). |
-| Honeypot | Campo `website` | Oculto; si llega con texto → 400 genérico. | — |
+| Honeypot | Campo `qf_extra` (nombre sin significado para que navegadores y gestores de contraseñas no lo autollenen; `data-1p-ignore`, `data-lpignore`, `data-bwignore`) | Oculto; si llega con texto → 400 genérico. | — |
 | Tiempo mínimo | `elapsedMs` | < 3 s → 400 genérico (señal débil; el filtro fuerte es Turnstile). | — |
-| Rate limit | `lib/quote/rate-limit.ts` | 5 peticiones/hora por IP (hash SHA-256 truncado). 429 + `Retry-After`. | Sin Upstash: memoria por instancia + error en cada envío. Si Upstash falla: **abierto** + error. |
+| Rate limit | `lib/quote/rate-limit.ts` | Dos cubetas por IP (hash SHA-256 truncado): 30 intentos/hora (anti-flood, antes de Turnstile) y 5 envíos válidos y nuevos/hora (después de Turnstile e idempotencia). 429 + `Retry-After`. Tests: `e2e/quote-limits.spec.ts`. | Sin Upstash: memoria por instancia + error en cada envío. Si Upstash falla: **abierto** + error. |
 | IP del cliente | `getClientIp` | Ignora `X-Real-IP`; toma la entrada `TRUSTED_PROXY_HOPS` (1 a 5, 1 por defecto) desde el final de `X-Forwarded-For` y exige que sea una IP válida (si no: `unknown`, cupo compartido). IPv6 se limita por `/64`. La misma IP va al rate limit, a Turnstile y a Meta CAPI. | Verificar el valor en staging (`docs/deploy-hostinger.md`, sección 10). Turnstile sigue siendo la barrera principal. |
 | Correo de respaldo | `lib/quote/email.ts` | `Reply-To` revalidado (una sola dirección, sin espacios ni comas), asunto sin CR/LF ni caracteres de control (máx. 150), HTML escapado por React, sin acceso a archivos/URLs en nodemailer. Solo va al equipo, nunca al prospecto. | — |
 | Llamadas a GHL | `lib/quote/ghl-api.ts`, `crm.ts` | Timeout 4 s por llamada y 8 s para todo el camino crítico, `redirect: "error"`, un solo reintento solo en 429/5xx; los IDs de respuesta se validan antes de usarlos en rutas; respuestas leídas con tope de 2 MiB (16 KiB para errores). Turnstile y Meta CAPI también leen con tope y sin seguir redirecciones. | — |
@@ -336,7 +337,7 @@ Eventos útiles: `lead delivered to GHL API`, `GHL API failed`, `GHL webhook fai
 - El navegador genera un UUID v4 por formulario y lo reutiliza en cada reintento.
 - El servidor guarda el estado de la clave en Upstash Redis si está configurado (`SET NX`, compartido entre instancias) o en memoria: `pending` mientras procesa, `done` al terminar (24 h). Clave `done` → 200 `duplicate: true` sin tocar GHL; `pending` → 409; si la entrega falló, se libera para el reintento.
 - Segunda red (solo vía API): oportunidad abierta del mismo contacto creada hace < 24 h → se reutiliza (sección 3.4). Tercera: el upsert de GHL no duplica contactos.
-- Prefijos en Redis: `d1s:quote:rl` (rate limit) y `d1s:quote:idem` (idempotencia). El antiguo `d1s:quote:rc` (límite de confirmaciones) ya no se usa.
+- Prefijos en Redis: `d1s:quote:rl` (envíos), `d1s:quote:rl:attempt` (intentos) y `d1s:quote:idem` (idempotencia). El antiguo `d1s:quote:rc` (límite de confirmaciones) ya no se usa.
 
 ---
 

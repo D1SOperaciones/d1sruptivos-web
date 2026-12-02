@@ -71,10 +71,15 @@ test.describe("Sentry in the browser (fake DSN)", () => {
 
     const url = new URL(request.url());
     expect(url.pathname).toBe(SENTRY_TUNNEL_PATH);
-    expect(url.searchParams.get("o")).toBe("1");
-    expect(url.searchParams.get("p")).toBe("1");
 
     const body = request.postData() ?? "";
+    // The tunnel must be able to tell which project the envelope is for.
+    // @sentry/nextjs < 11.19 puts it in the query (`?o=1&p=1`); from 11.19 the
+    // managed tunnel reads the DSN from the envelope header instead.
+    const header = JSON.parse(body.split("\n", 1)[0] ?? "{}") as { dsn?: string };
+    const routedByQuery = url.searchParams.get("o") === "1" && url.searchParams.get("p") === "1";
+    expect(routedByQuery || header.dsn === E2E_SENTRY_DSN, `tunnel URL ${url.search}, envelope dsn ${header.dsn}`).toBe(true);
+
     // The E2E server declares APP_ENV=development (playwright.config.ts).
     expect(body).toContain('"environment":"development"');
     expect(body).not.toContain("{{auto}}"); // no IP address inference
@@ -166,7 +171,7 @@ test.describe("Sentry helpers (unit)", () => {
       key: KEY,
       error: "Error: rejected recipient ana@empresa.com",
       emailDelivered: true,
-      missing: ["RESEND_API_KEY"],
+      missing: ["SMTP_PASS"],
       lead: { name: "A***", email: "a***@empresa.com", company: "Empresa" },
     });
     expect(report.message).toBe("[quote] CRM webhook failed");
@@ -176,7 +181,7 @@ test.describe("Sentry helpers (unit)", () => {
       key: KEY,
       error: "Error: rejected recipient [email]",
       emailDelivered: true,
-      missing: ["RESEND_API_KEY"],
+      missing: ["SMTP_PASS"],
     });
     expect(JSON.stringify(report)).not.toContain("Empresa");
   });

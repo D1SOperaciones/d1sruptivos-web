@@ -16,6 +16,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { checkRuntimeEnv, formatEnvBanner } from "@/lib/deploy-env";
 import { getExplicitAppEnv } from "@/lib/env";
+import { applySentryInjectedValues } from "@/lib/monitoring/injected-values";
 import {
   baseSentryOptions,
   resolveSentryDsn,
@@ -39,6 +40,8 @@ function runtimeEnvErrors(): string[] {
 }
 
 export function register(): void {
+  // Values Sentry's build loader used to inject (lib/monitoring/sentry-build.ts).
+  applySentryInjectedValues(process.env.SENTRY_INJECTED_SERVER_VALUES);
   const envErrors = runtimeEnvErrors();
 
   if (process.env.SENTRY_DISABLE_SERVER === "1") return;
