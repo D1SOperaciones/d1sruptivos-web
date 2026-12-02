@@ -56,7 +56,7 @@ Todas con **301**, sin distinguir mayúsculas y conservando el query string (`/c
 | `/contacto` | Agency template y Wix | `/cotizar` | El formulario de contacto es ahora la cotización. |
 | `/termsprivacy` | Agency template | `/aviso-de-privacidad` | La página era sobre todo la política de privacidad; los términos están en `/terminos` (enlazado desde el footer de todas las páginas). |
 | `/contact` | Wix (variante en inglés) | `/cotizar` | Mismo motivo que `/contacto`. |
-| `/team` | Wix | `/equipo` | Equivalente directo. |
+| `/team` | Wix | `/` (mientras `/equipo` esté oculto; `/equipo` cuando `TEAM_PAGE_ENABLED` sea `true`) | Equivalente directo cuando la página de equipo esté activa (`web/src/lib/features.ts`). |
 | `/members` | Wix ("D1 HUB") | `/` | Área de miembros sin equivalente público. Ver 2.1. |
 | `/photo-albums` | Wix ("D1 HUB") | `/` | Álbumes internos sin equivalente. Ver 2.1. |
 | `/limones` | Wix ("D1 HUB") | `/` | Página interna sin equivalente. Ver 2.1. |

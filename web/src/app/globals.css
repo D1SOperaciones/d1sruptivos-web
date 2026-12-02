@@ -225,11 +225,10 @@ body {
 }
 
 /*
- * Marquee (WCAG 2.2.2): pauses on hover, on keyboard focus inside it and via
- * its pause button. With reduced motion it does not move at all: the logos
+ * Marquee (WCAG 2.2.2): keeps moving under the mouse cursor (brand decision);
+ * it pauses on keyboard focus inside it and via its pause button. With reduced motion it does not move at all: the logos
  * wrap into a static block and the duplicated loop copy is hidden.
  */
-.marquee:hover .animate-marquee,
 .marquee:focus-within .animate-marquee,
 .marquee:has([data-marquee-toggle][data-paused="true"]) .animate-marquee {
   animation-play-state: paused;

@@ -2,12 +2,13 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { caseStudies } from "../src/lib/data";
 import { serializeJsonLd } from "../src/lib/json-ld";
+import { TEAM_PAGE_ENABLED } from "../src/lib/features";
 
 /** Every indexable or public route that must expose its own SEO metadata. */
 const ROUTES = [
   "/",
   "/cotizar",
-  "/equipo",
+  ...(TEAM_PAGE_ENABLED ? ["/equipo"] : []),
   "/aviso-de-privacidad",
   "/terminos",
   ...caseStudies.map((project) => `/portafolio/${project.slug}`),

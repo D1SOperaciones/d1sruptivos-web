@@ -191,7 +191,7 @@ export const caseStudies: CaseStudy[] = [
       "Campañas estacionales",
     ],
     stats: [
-      { value: "5 años", label: "trabajando juntos desde 2021" },
+      { value: "5 años", label: "de colaboración, a partir de 2021" },
       { value: "+150%", label: "crecimiento anual reportado por el cliente" },
       { value: "$20M MXN", label: "meta anual hacia 2026" },
     ],
@@ -228,12 +228,12 @@ export const caseStudies: CaseStudy[] = [
       {
         title: "Hacia dónde van",
         highlight: "La meta: $20M MXN al año.",
-        body: "De cara a 2026, Sunflower Garden tiene una meta de aproximadamente $20M MXN anuales (~$1.65M MXN mensuales) — y seguimos siendo parte de ese camino.",
+        body: "De cara a 2026, Sunflower Garden tiene una meta de aproximadamente $20M MXN anuales (~$1.65M MXN mensuales) — una meta que se apoya en la base que construimos juntos.",
       },
     ],
     testimonial: {
       quote:
-        "Han sido un aliado en el crecimiento de Sunflower Garden a lo largo de los años.",
+        "Fueron un aliado en el crecimiento de Sunflower Garden a lo largo de los años.",
       author: "Sunflower Garden",
     },
     headline: "Una nueva vida digital para Sunflower Garden",
@@ -255,6 +255,7 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Profesional de la salud con uniforme quirúrgico negro y estetoscopio al cuello",
     logo: "/clients/cliniqup/logo.svg",
+    isotipo: "/clients/cliniqup/isotipo.svg",
     cardColor: "#103C34",
     cardOriginalLogo: true,
     brandColor: "#103C34",
@@ -334,6 +335,7 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Pueblo costero iluminado sobre un acantilado junto al mar al atardecer",
     logo: "/clients/mts-luxury-travels/logo.png",
+    isotipo: "/clients/mts-luxury-travels/isotipo.svg",
     cardColor: "#001A31",
     cardOriginalLogo: true,
     brandColor: "#001A31",
@@ -365,6 +367,7 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Producto rosa de MiLoveUp en una sesión fotográfica de catálogo",
     logo: "/clients/miloveup/logo-full.svg",
+    isotipo: "/clients/miloveup/isotipo.svg",
     cardLogo: "/clients/miloveup/isotipo.png",
     cardColor: "#10CFC9",
     cardInk: "#FFFFFF",
@@ -388,6 +391,7 @@ export const caseStudies: CaseStudy[] = [
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
     imageAlt: "Almacén con cajas de madera apiladas y un operador en un montacargas",
     logo: "/clients/comexi/logo-color.svg",
+    isotipo: "/clients/comexi/isotipo.svg",
     cardColor: "#303030",
     cardOriginalLogo: true,
     brandColor: "#303030",

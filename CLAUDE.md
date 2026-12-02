@@ -24,7 +24,7 @@ Agencia digital (México). Sitio de marca + portafolio + captación de leads.
 
 - **Home** (`src/app/page.tsx`): Hero, About, Servicios, `ClientMarquee` (logos → azul de marca en hover, link a cada caso), Portafolio, Testimonios (Romero, Sunflower, MiLoveUp: **borradores sin validar**), CtaFinal, Nav (con link a Equipo), Footer.
 - **`/cotizar`**: `QuoteForm.tsx` + `POST /api/quote` (Zod, Turnstile, honeypot, rate limit, idempotencia, Meta CAPI). En local sin canales el envío es simulado; en production/staging falla cerrado (503).
-- **`/equipo`**: 5 integrantes con placeholders.
+- **`/equipo`**: 5 integrantes con placeholders. **Oculta** (`TEAM_PAGE_ENABLED = false` en `web/src/lib/features.ts`: 404 y sin links) hasta tener las fotos del equipo.
 - **`/portafolio/[slug]`**: 7 casos (Sunflower Garden, Romero Flower Shop, MTS Luxury Travels, MiLoveUp, CliniqUp, COMEXI, Capital Ferretera) con color de marca, logo y galería. Ya usa `generateStaticParams`, `generateMetadata` básico y `notFound()`.
 - **Sunflower Garden** es el caso completo de referencia: ubicación, link real, 3 `StatBadge`, `CaseStudyTimeline` de 6 etapas, 8 chips de servicios, testimonio y CTA propio.
 - `src/app/opengraph-image.tsx` global (estático).

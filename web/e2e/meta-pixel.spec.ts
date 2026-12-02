@@ -82,12 +82,12 @@ test.describe("Meta Pixel: with marketing consent", () => {
 
     const width = page.viewportSize()?.width ?? 1280;
     if (width < 768) await page.getByRole("button", { name: "Abrir menú" }).click();
-    await page.locator("header").getByRole("link", { name: "Equipo" }).click();
-    await expect(page).toHaveURL(/\/equipo$/);
+    await page.locator("header").getByRole("link", { name: "Cotiza tu proyecto" }).click();
+    await expect(page).toHaveURL(/\/cotizar$/);
     await expect.poll(() => pageViews(page)).toBe(2);
 
-    await page.locator("footer").getByRole("link", { name: "Cotizar", exact: true }).click();
-    await expect(page).toHaveURL(/\/cotizar$/);
+    await page.locator("footer").getByRole("link", { name: "Términos de uso", exact: true }).click();
+    await expect(page).toHaveURL(/\/terminos$/);
     await expect.poll(() => pageViews(page)).toBe(3);
   });
 

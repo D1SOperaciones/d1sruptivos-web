@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, isTrackingRequest, recordTrackingRequests, test } from "./fixtures";
 import { caseStudies } from "../src/lib/data";
+import { TEAM_PAGE_ENABLED } from "../src/lib/features";
 
 /**
  * Security headers (next.config.ts -> src/lib/security-headers.ts) and a
@@ -20,7 +21,7 @@ const CASE_PATH = `/portafolio/${caseStudies[0].slug}`;
 const ROUTES = [
   "/",
   "/cotizar",
-  "/equipo",
+  ...(TEAM_PAGE_ENABLED ? ["/equipo"] : []),
   CASE_PATH,
   "/aviso-de-privacidad",
   "/terminos",
@@ -199,7 +200,7 @@ test.describe("CSP: zero violations", () => {
     test.skip(test.info().project.name !== "desktop", "harness check runs once");
     const violations = await watchCsp(page);
     await page.route("https://csp-control.invalid/**", (route) => route.abort());
-    await page.goto("/equipo");
+    await page.goto("/terminos");
     await page.evaluate(() => {
       new Image().src = "https://csp-control.invalid/pixel.png";
     });
