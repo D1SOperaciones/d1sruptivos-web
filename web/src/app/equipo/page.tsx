@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Enter from "@/components/Enter";
 import Reveal from "@/components/Reveal";
 import PlaceholderAvatar from "@/components/PlaceholderAvatar";
 import { team } from "@/lib/data";
@@ -26,7 +27,7 @@ export default function EquipoPage() {
         />
 
         <div className="relative mx-auto max-w-3xl text-center">
-          <Reveal>
+          <Enter>
             <h1 className="text-balance font-heading text-4xl font-bold uppercase tracking-tight sm:text-5xl md:text-6xl">
               Nuestro equipo
             </h1>
@@ -34,7 +35,7 @@ export default function EquipoPage() {
               Las personas que le dan estrategia, creatividad y ejecución a
               cada proyecto D1SRUPTIVOS.
             </p>
-          </Reveal>
+          </Enter>
         </div>
       </section>
 
@@ -48,7 +49,7 @@ export default function EquipoPage() {
                   <h2 className="font-heading text-lg font-bold uppercase">
                     {member.name}
                   </h2>
-                  <p className="mt-1 text-sm font-semibold text-primary-on-dark">
+                  <p className="mt-1 text-sm font-semibold text-text-secondary">
                     {member.role}
                   </p>
                   {member.quote && (

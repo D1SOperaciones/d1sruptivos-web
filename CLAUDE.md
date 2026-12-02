@@ -26,7 +26,7 @@ Agencia digital (México). Sitio de marca + portafolio + captación de leads.
 - **`/cotizar`**: `QuoteForm.tsx` + `POST /api/quote` (Zod, Turnstile, honeypot, rate limit, idempotencia, Meta CAPI). En local sin canales el envío es simulado; en production/staging falla cerrado (503).
 - **`/equipo`**: 5 integrantes con placeholders.
 - **`/portafolio/[slug]`**: 7 casos (Sunflower Garden, Romero Flower Shop, MTS Luxury Travels, MiLoveUp, CliniqUp, COMEXI, Capital Ferretera) con color de marca, logo y galería. Ya usa `generateStaticParams`, `generateMetadata` básico y `notFound()`.
-- **Sunflower Garden** es el caso completo de referencia: ubicación, cliente desde 2021, link real, 3 `StatBadge`, `CaseStudyTimeline` de 6 etapas, 8 chips de servicios, testimonio y CTA propio.
+- **Sunflower Garden** es el caso completo de referencia: ubicación, link real, 3 `StatBadge`, `CaseStudyTimeline` de 6 etapas, 8 chips de servicios, testimonio y CTA propio.
 - `src/app/opengraph-image.tsx` global (estático).
 - URL del sitio: constante única `SITE_URL` en `src/lib/site.ts` (canónico `https://www.d1sruptivos.com`).
 
@@ -44,6 +44,7 @@ Vive en Trello: tablero "🎛️ CENTRO DE MANDO | D1SRUPTIVOS", lista "WEB - D1
 - **No romper:** después de cada tarjeta, `npm run build` y `npm run lint` (en `web/`) deben quedar limpios. Si se agregan tests, también deben pasar.
 - **Git:** una rama por tarjeta (`feat/web-<slug-tarjeta>`). Nunca push a `main` ni force push. Commits pequeños. El PR lo abre solo `tech-lead` y solo con aprobación de Armando.
 - **Secretos:** jamás en el código ni en commits. Todo por variables de entorno documentadas en `web/.env.example`. Nada secreto con prefijo `NEXT_PUBLIC_`. Si falta una llave o cuenta: fallback seguro (p. ej. en dev se registra en consola en lugar de enviar) y marcarlo como **Pendiente humano**.
+- **Nunca** mostrar "Cliente D1SRUPTIVOS desde…" (ni el año de inicio como etiqueta) en ninguna página. El campo `clientSince` se eliminó a propósito; no reintroducirlo.
 - **Contenido real:** no inventar cifras, testimonios, nombres ni datos de clientes. Lo que sea borrador se marca con `// TODO(contenido): validar con cliente` y se lista en el reporte.
 - **Legal:** no redactar texto legal definitivo (aviso de privacidad, términos). Solo estructura con marcadores para el abogado.
 - **Alcance:** no tocar lo que no pide la tarjeta. Otros problemas → "Riesgos / notas".

@@ -72,8 +72,8 @@ export default function QuoteInternalEmail(props: QuoteInternalEmailProps) {
         <Text
           style={{
             ...valueStyle,
-            backgroundColor: "#fef3c7",
-            border: "1px solid #f59e0b",
+            backgroundColor: brand.light,
+            borderLeft: `4px solid ${brand.primary}`,
             borderRadius: 8,
             padding: "10px 12px",
             fontWeight: 600,

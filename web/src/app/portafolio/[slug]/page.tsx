@@ -58,7 +58,9 @@ export default async function CaseStudyPage({ params }: PageProps) {
   // Text on the brand panel adapts to the brand color (the color never changes).
   const panelTextColor = readableTextOn(project.brandColor);
   const services = project.detailServices ?? project.tags.map((tag) => tagLabels[tag]);
-  const overlapTestimonial = Boolean(project.testimonial && project.webShot);
+  // Only real screenshots are shown: a case without one (TODO(contenido)) shows no empty frame.
+  const webShotSrc = project.website ? project.webShot : undefined;
+  const overlapTestimonial = Boolean(project.testimonial && webShotSrc);
   const testimonialCard = project.testimonial && (
     <div className="relative mx-auto max-w-4xl rounded-2xl border border-border bg-card px-8 py-10 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)] sm:px-14">
       <div aria-hidden="true" className="mb-4 flex justify-center gap-1 text-primary">
@@ -122,7 +124,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
           </Enter>
 
           <Enter delay={80}>
-            <p className="mt-8 text-xs font-semibold tracking-widest text-primary-on-dark uppercase">
+            <p className="mt-8 text-xs font-semibold tracking-widest text-text-secondary uppercase">
               {project.industry}
             </p>
             <h1 className="mt-3 text-balance font-heading text-4xl leading-[1.05] font-bold uppercase sm:text-5xl md:text-6xl">
@@ -137,23 +139,20 @@ export default async function CaseStudyPage({ params }: PageProps) {
               ))}
             </div>
 
-            {(project.location || project.website || project.clientSince) && (
+            {(project.location || project.website) && (
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-text/60">
                 {project.location && (
                   <span className="inline-flex items-center gap-1.5">
-                    <Icon name="location_on" size={18} className="text-primary-on-dark" />
+                    <Icon name="location_on" size={18} className="text-text-secondary" />
                     {project.location}
                   </span>
-                )}
-                {project.clientSince && (
-                  <span>Cliente D1SRUPTIVOS desde {project.clientSince}</span>
                 )}
                 {project.website && (
                   <a
                     href={project.website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-primary-on-dark transition-colors hover:text-text"
+                    className="inline-flex items-center gap-1 font-semibold text-text underline decoration-primary decoration-2 underline-offset-4 transition-colors hover:decoration-text"
                   >
                     Visitar sitio real
                     <Icon name="arrow_outward" size={18} />
@@ -262,7 +261,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
           </WheelStage>
         </div>
 
-        {(extraImages.some(Boolean) || project.website) && (
+        {(extraImages.some(Boolean) || webShotSrc) && (
           <div className="mx-auto mt-20 max-w-4xl space-y-10">
             {extraImages.some(Boolean) && (
               <div className="flex flex-wrap items-center justify-center gap-10">
@@ -275,9 +274,9 @@ export default async function CaseStudyPage({ params }: PageProps) {
                 )}
               </div>
             )}
-            {project.website && (
+            {webShotSrc && (
               <Reveal>
-                <WebShot src={project.webShot} client={project.client} />
+                <WebShot src={webShotSrc} client={project.client} />
               </Reveal>
             )}
           </div>
@@ -348,42 +347,29 @@ function ExtraImage({ src, alt }: { src: string; alt: string }) {
       alt={alt}
       width={1200}
       height={1200}
-      sizes="(max-width: 1280px) 100vw, 600px"
+      sizes="(max-width: 639px) calc(100vw - 48px), 430px"
       className="mx-auto h-auto max-h-[420px] w-auto max-w-full"
     />
   );
 }
 
-function WebShot({ src, client }: { src?: string; client: string }) {
+function WebShot({ src, client }: { src: string; client: string }) {
   return (
-    <div
-      className={`overflow-hidden rounded-2xl border ${
-        src
-          ? "border-border bg-page shadow-[0_40px_120px_-40px_rgba(0,0,255,0.45)]"
-          : "border-dashed border-text/20"
-      }`}
-    >
+    <div className="overflow-hidden rounded-2xl border border-border bg-page shadow-[0_40px_120px_-40px_rgba(0,0,255,0.45)]">
       <div className="flex items-center gap-1.5 border-b border-border px-4 py-3">
         <span className="h-2.5 w-2.5 rounded-full bg-text/20" />
         <span className="h-2.5 w-2.5 rounded-full bg-text/20" />
         <span className="h-2.5 w-2.5 rounded-full bg-text/20" />
       </div>
-      {src ? (
-        <Image
-          src={src}
-          alt={`Sitio web de ${client} en computadora y celular`}
-          width={1920}
-          height={1200}
-          sizes="(max-width: 896px) 100vw, 896px"
-          quality={90}
-          className="block aspect-[16/10] h-auto w-full"
-        />
-      ) : (
-        // TODO(contenido): replace with the real website screenshot for each client.
-        <div className="flex aspect-[16/10] items-center justify-center px-6 text-center text-sm font-semibold tracking-widest text-text/40 uppercase">
-          Captura de la web
-        </div>
-      )}
+      <Image
+        src={src}
+        alt={`Sitio web de ${client} en computadora y celular`}
+        width={1920}
+        height={1200}
+        sizes="(max-width: 896px) 100vw, 896px"
+        quality={90}
+        className="block aspect-[16/10] h-auto w-full"
+      />
     </div>
   );
 }

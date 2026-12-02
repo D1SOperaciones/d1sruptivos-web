@@ -86,8 +86,6 @@ export interface CaseStudy {
   isotipo?: string;
   /** City/zone shown as a small badge under the headline. */
   location?: string;
-  /** Year the client started working with the agency. */
-  clientSince?: number;
   /** Real live site of the client, linked near the CTA. */
   website?: string;
   /** 16:10 mockup of the client's live site (desktop + mobile) shown in the case-study "web capture" frame. */
@@ -180,7 +178,6 @@ export const caseStudies: CaseStudy[] = [
     cardInk: "#FFFFEE",
     brandColor: "#FFFFEE",
     location: "Guadalajara, Jalisco — ZMG",
-    clientSince: 2021,
     website: "https://sunflowergarden.mx/",
     webShot: "/clients/sunflower-garden/web-mockup.webp",
     detailServices: [
@@ -286,7 +283,6 @@ export const caseStudies: CaseStudy[] = [
     cardInk: "#E6D6CF",
     brandColor: "#64262C",
     location: "Monterrey, Nuevo León",
-    clientSince: 2024,
     website: "https://romeroflowershop.com/",
     webShot: "/clients/romero-flower/web-mockup-v2.webp",
     stats: [
@@ -386,7 +382,7 @@ export const caseStudies: CaseStudy[] = [
     client: "COMEXI",
     industry: "Maquinaria para empaque flexible",
     description:
-      "Contenido B2B para Facebook y LinkedIn, enfocado en maquinaria industrial y posicionamiento tecnológico en México.",
+      "Identidad de marca para el mercado mexicano y comunicación B2B en redes sociales: contenido de comunidad, eventos, expos y alianzas estratégicas.",
     tags: ["Ps", "Ai", "Meta"],
     image: "/clients/comexi/photo.jpg",
     // TODO(contenido): validar alt con cliente (descripción visual de la foto).
@@ -396,22 +392,22 @@ export const caseStudies: CaseStudy[] = [
     cardOriginalLogo: true,
     brandColor: "#303030",
     location: "Monterrey, Nuevo León — COMEXI Latinoamericana",
-    clientSince: 2025,
-    website: "https://www.comexi.com/",
+    website: "https://comexi.com/",
     detailServices: [
+      "Identidad de marca en México",
+      "Dirección de arte para identidad de marca",
       "Contenido para Facebook y LinkedIn",
       "Copywriting B2B industrial",
-      "Cobertura de ferias y eventos",
-      "Contenido institucional",
-      "Dirección de arte para identidad de marca",
+      "Gestión de comunidad y engagement",
+      "Comunicación de eventos, expos y alianzas",
     ],
-    headline: "Contenido B2B para el posicionamiento tecnológico de COMEXI",
+    headline: "La voz de COMEXI en México, de la marca a la comunidad",
     challenge:
       "COMEXI es una empresa industrial fundada en 1954 en Girona, España, especializada en el diseño, fabricación y distribución de maquinaria y soluciones para la industria del envase flexible: impresión flexográfica, offset y digital, laminación y recubrimiento, corte y láser, automatización y manipulación de bobinas, además de servicio técnico, formación y soluciones digitales como Comexi Cloud. Su mercado es completamente B2B — fabricantes y convertidores de empaque flexible e impresores industriales — y su comunicación digital necesitaba reflejar ese posicionamiento tecnológico en México.",
     approach:
-      "Desde mediados de 2025 trabajamos con COMEXI Latinoamericana en contenido para Facebook y LinkedIn: copys sobre su maquinaria y soluciones, piezas visuales de instalaciones y equipo en operación, cobertura de ferias, eventos y colaboraciones con clientes, y contenido institucional y de servicio. Comunicamos productos como F1 Evolution y ML2, cuidando siempre respetar su identidad corporativa y evitar exponer información sensible de sus clientes en las fotografías industriales.",
+      "Desde mediados de 2025 acompañamos a COMEXI Latinoamericana en dos frentes. Primero, desarrollamos su identidad de marca para el mercado mexicano: una línea visual y un tono de comunicación propios para México, alineados con su identidad corporativa global. Después, construimos su estrategia de contenido en redes sociales: publicaciones pensadas para mantener a su comunidad activa e involucrada, piezas sobre su maquinaria y soluciones —como F1 Evolution y ML2— y la comunicación oportuna de su participación en eventos y expos de la industria y de sus nuevas colaboraciones estratégicas. En cada pieza cuidamos no exponer información sensible de sus clientes en las fotografías industriales.",
     outcome:
-      "Hoy COMEXI Latinoamericana cuenta con un flujo constante de contenido B2B en Facebook y LinkedIn que comunica su maquinaria, sus instalaciones y su presencia en ferias y eventos, reforzando su posicionamiento tecnológico frente a fabricantes y convertidores de empaque flexible en México.",
+      "Hoy COMEXI Latinoamericana tiene una marca coherente en México y una presencia constante en redes sociales: una comunidad que interactúa con su contenido y que se entera, en tiempo real, de sus participaciones en eventos y expos y de sus nuevas alianzas. Todo ello refuerza su posicionamiento como referente tecnológico entre fabricantes y convertidores de empaque flexible del país.",
   },
   {
     slug: "capital-ferretera",

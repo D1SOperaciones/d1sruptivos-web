@@ -76,7 +76,6 @@ export default async function CaseStudyOpengraphImage({
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={markSrc} width={57} height={48} alt="" />
             <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>
               {SITE_NAME}
@@ -94,7 +93,6 @@ export default async function CaseStudyOpengraphImage({
           }}
         >
           {logo && logoSize ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={logo.src} width={logoSize.width} height={logoSize.height} alt="" />
           ) : (
             <div

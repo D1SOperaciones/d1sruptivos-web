@@ -148,7 +148,7 @@ function BannerPanel({
       onKeyDown={onKeyDown}
       data-testid="consent-banner"
       {...(prehydration ? { [CONSENT_PREHYDRATION_ATTR]: "" } : {})}
-      className="fixed inset-x-3 bottom-3 z-[60] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-white/15 bg-[#202020] p-5 text-sm text-white/80 shadow-2xl shadow-black/50 outline-none focus-visible:ring-2 focus-visible:ring-primary sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[min(28rem,calc(100vw-8rem))]"
+      className="fixed inset-x-3 bottom-3 z-[60] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-white/15 bg-bg-dark p-5 text-sm text-white/80 shadow-2xl shadow-black/50 outline-none focus-visible:ring-2 focus-visible:ring-primary sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[min(28rem,calc(100vw-8rem))]"
     >
       <h2 id={titleId} className="font-heading text-base font-bold tracking-wide text-white uppercase">
         {showPreferences ? "Preferencias de cookies" : "Tu privacidad"}
@@ -159,7 +159,7 @@ function BannerPanel({
         cambiar tu elección cuando quieras.{" "}
         <Link
           href="/aviso-de-privacidad#cookies"
-          className="font-semibold text-white underline underline-offset-2 hover:text-primary-on-dark"
+          className="font-semibold text-white underline underline-offset-2 hover:decoration-primary hover:decoration-2"
         >
           Aviso de privacidad
         </Link>

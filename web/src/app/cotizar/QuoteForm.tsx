@@ -205,6 +205,8 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
     const parsed = validation.quoteFieldsSchema.safeParse(input);
     if (!parsed.success) {
       inFlightRef.current = false;
+      setSubmitError(null);
+      setStatus("idle");
       setErrors(validation.toFieldErrors(parsed.error));
       setFocusErrorSignal((n) => n + 1);
       return;
@@ -460,7 +462,8 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
 
       {/*
         Honeypot: off-screen (not display:none, which some bots skip), hidden
-        from assistive tech and out of the tab order. Must stay empty.
+        from assistive tech and out of the tab order. Must stay empty. The
+        data-* attributes tell 1Password, LastPass and Bitwarden to skip it.
       */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
         <label>
@@ -470,6 +473,10 @@ export default function QuoteForm({ turnstileSiteKey }: { turnstileSiteKey: stri
             name={QUOTE_HONEYPOT_FIELD}
             tabIndex={-1}
             autoComplete="off"
+            data-1p-ignore=""
+            data-lpignore="true"
+            data-bwignore=""
+            data-form-type="other"
             value={honeypot}
             onChange={(e) => setHoneypot(e.target.value)}
           />
@@ -561,7 +568,7 @@ function Field({
 // Border white/35 = 3.2:1 against the page (WCAG 1.4.11); focus ring comes
 // from the global :focus-visible style.
 function inputClass(hasError: boolean) {
-  return `w-full rounded-xl border bg-text/[0.03] px-4 py-3 text-sm text-text placeholder:text-text/50 transition-colors focus:border-primary-on-dark ${
+  return `w-full rounded-xl border bg-text/[0.03] px-4 py-3 text-sm text-text placeholder:text-text/50 transition-colors focus:border-text ${
     hasError ? "border-red-400" : "border-text/35"
   }`;
 }

@@ -5,8 +5,10 @@ import MarqueeToggle from "./MarqueeToggle";
 
 // Brands with an isotipo show only the icon; the rest show their logo.
 const clients = caseStudies
-  .map((c) => ({ ...c, mark: c.cardLogo ?? c.logo }))
-  .filter((c) => c.mark);
+  .flatMap((c) => {
+    const mark = c.cardLogo ?? c.logo;
+    return mark ? [{ ...c, mark }] : [];
+  });
 
 /*
  * Accessibility:
@@ -45,11 +47,11 @@ export default function ClientMarquee() {
                     }`}
                   >
                     <Image
-                      src={client.mark!}
+                      src={client.mark}
                       alt=""
                       width={200}
                       height={50}
-                      unoptimized={client.mark!.endsWith(".svg")}
+                      unoptimized={client.mark.endsWith(".svg")}
                       className="h-full w-auto opacity-50 brightness-0 invert transition-opacity duration-200 group-hover:opacity-0"
                     />
                     {/* Brand-blue hover layer. The mask file is only applied on
@@ -72,7 +74,7 @@ export default function ClientMarquee() {
                   </span>
 
                   {client.logoIsIsotipoOnly ? (
-                    <span className="font-heading text-sm font-bold tracking-wide whitespace-nowrap text-text/60 uppercase transition-colors duration-200 group-hover:text-primary-on-dark">
+                    <span className="font-heading text-sm font-bold tracking-wide whitespace-nowrap text-text/60 uppercase transition-colors duration-200 group-hover:text-text">
                       {client.client}
                     </span>
                   ) : (

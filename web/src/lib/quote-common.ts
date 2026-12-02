@@ -11,8 +11,12 @@
  * Never import server-only modules here: this file ships to the browser.
  */
 
-/** Name of the honeypot field (looks like a plausible field to bots). */
-export const QUOTE_HONEYPOT_FIELD = "website";
+/**
+ * Name of the honeypot field. Deliberately non-semantic: names such as
+ * "website", "url" or "company" get autofilled by browsers and password
+ * managers, which would reject real prospects as bots.
+ */
+export const QUOTE_HONEYPOT_FIELD = "qf_extra";
 
 /** Turnstile widget `action`, checked again by the server. */
 export const QUOTE_TURNSTILE_ACTION = "quote";

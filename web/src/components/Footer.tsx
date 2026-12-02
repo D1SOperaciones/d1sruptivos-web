@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { socialLinks } from "@/lib/data";
 import CookiePreferencesButton from "@/components/consent/CookiePreferencesButton";
+import CurrentYear from "@/components/CurrentYear";
 import {
   CONTACT_EMAIL,
   CONTACT_PHONE,
@@ -27,9 +28,9 @@ export default function Footer() {
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
 
       <div className="relative mx-auto max-w-6xl px-6 pt-16 pb-10 sm:pt-20">
-        <h2 className="max-w-2xl font-heading text-4xl leading-tight font-bold sm:text-5xl md:text-6xl">
+        <h2 className="max-w-3xl font-heading text-4xl leading-tight font-bold uppercase sm:text-5xl md:text-6xl">
           Llevando marcas al siguiente nivel desde{" "}
-          <span className="text-primary-on-dark-large">{FOUNDING_YEAR}</span>
+          <span className="highlight">{FOUNDING_YEAR}</span>
         </h2>
 
         <div className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
@@ -37,8 +38,10 @@ export default function Footer() {
             <h3 className="mb-4 text-sm font-semibold tracking-wide text-text-tertiary uppercase">
               Ubicación
             </h3>
-            <div className="flex items-start gap-3 text-sm text-text-secondary">
-              <MapPinIcon className="mt-0.5 shrink-0 text-primary" />
+            <div className="flex items-center gap-3 text-sm text-text-secondary">
+              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                <MapPinIcon className="h-4 w-4" />
+              </span>
               <span>{LOCATION_LABEL}</span>
             </div>
           </div>
@@ -49,7 +52,9 @@ export default function Footer() {
             </h3>
             <ul className="space-y-3 text-sm text-text-secondary">
               <li className="flex items-center gap-3">
-                <MailIcon className="shrink-0 text-primary" />
+                <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                  <MailIcon className="h-4 w-4" />
+                </span>
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
                   className="transition-colors hover:text-text"
@@ -58,7 +63,9 @@ export default function Footer() {
                 </a>
               </li>
               <li className="flex items-center gap-3">
-                <PhoneIcon className="shrink-0 text-primary" />
+                <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                  <PhoneIcon className="h-4 w-4" />
+                </span>
                 <a
                   href={`tel:${CONTACT_PHONE.replace(/\s/g, "")}`}
                   className="transition-colors hover:text-text"
@@ -141,8 +148,8 @@ export default function Footer() {
         <div className="mt-14 flex flex-col items-center gap-3 border-t border-border pt-6 text-center text-xs text-text/60 sm:flex-row sm:justify-between sm:text-left">
           <p>
             Todos los derechos reservados a{" "}
-            <span className="font-semibold text-primary-on-dark">D1SRUPTIVOS</span>.{" "}
-            {new Date().getFullYear()}.
+            <span className="font-semibold text-text">D1SRUPTIVOS</span>.{" "}
+            <CurrentYear buildYear={new Date().getFullYear()} />.
           </p>
           <ul data-whatsapp-avoid className="flex flex-wrap justify-center gap-x-5 gap-y-2">
             {legalLinks.map((link) => (

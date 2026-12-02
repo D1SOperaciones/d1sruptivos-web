@@ -1,6 +1,8 @@
 import Reveal from "./Reveal";
 import Icon from "./Icon";
 
+// TODO(contenido): validar con cliente. Los 3 testimonios (y sus 5 estrellas)
+// son borradores: confirmar texto y permiso de publicación con cada marca.
 const testimonials = [
   {
     quote:

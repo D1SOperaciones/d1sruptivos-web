@@ -38,7 +38,7 @@ test.describe("build guard (checkBuildEnv)", () => {
 
   test("explicit development is quiet", () => {
     expect(checkBuildEnv({ APP_ENV: "development" })).toEqual({ appEnv: "development", errors: [], warnings: [] });
-    expect(checkBuildEnv({ APP_ENV: "development", RESEND_API_KEY: "x" }).errors).toEqual([]);
+    expect(checkBuildEnv({ APP_ENV: "development", SMTP_PASS: "x" }).errors).toEqual([]);
   });
 
   test("development with a public site URL (e.g. .env.example imported in hPanel) fails", () => {
@@ -49,7 +49,6 @@ test.describe("build guard (checkBuildEnv)", () => {
   test("forgotten APP_ENV on a configured server fails the build", () => {
     for (const env of [
       { NEXT_PUBLIC_SITE_URL: PROD_URL },
-      { RESEND_API_KEY: "x" },
       { TURNSTILE_SECRET_KEY: "x" },
       { GHL_API_TOKEN: "x" },
       { GHL_PRIVATE_TOKEN: "x" },
@@ -83,7 +82,7 @@ test.describe("build guard (checkBuildEnv)", () => {
   });
 
   test("Vercel (plan B) still resolves without APP_ENV", () => {
-    const res = checkBuildEnv({ VERCEL_ENV: "production", NEXT_PUBLIC_SITE_URL: PROD_URL, RESEND_API_KEY: "x" });
+    const res = checkBuildEnv({ VERCEL_ENV: "production", NEXT_PUBLIC_SITE_URL: PROD_URL, SMTP_PASS: "x" });
     expect(res.appEnv).toBe("production");
     expect(res.errors).toEqual([]);
   });
