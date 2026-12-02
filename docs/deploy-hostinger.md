@@ -10,7 +10,7 @@ El DNS y el SSL están en `docs/dominio-dns.md`. El rollback está en el `README
 
 ## 0. Cómo funciona (y por qué así)
 
-Hostinger Business incluye **Node.js Web Apps** (en hPanel aparecen como *Web Apps*). Según su documentación oficial (actualizada en sep 2026):
+El plan **Unlimited** de Hostinger (elegido el 2 dic 2026) incluye **Node.js Web Apps** (en hPanel aparecen como *Web Apps*). Según su documentación oficial (actualizada en sep 2026):
 
 - **Next.js nativo:** Hostinger detecta Next.js, construye en su servidor (`npm ci` + `npm run build`) y arranca el servidor *standalone* por su cuenta. Agrega `output: "standalone"` antes del build (nosotros ya lo tenemos en `web/next.config.ts`, así que no cambia nada). Pide que `next.config` exporte un **objeto**, no una función (cumplido).
 - **Deploy desde GitHub:** con la *Hostinger GitHub App* (repos privados incluidos). Cada push a la rama conectada dispara un build automático por webhook. Hay una rama por app.
@@ -101,7 +101,7 @@ Repite la sección 3 con estos cambios:
 | Variables | columna *Staging* de la sección 5 (`APP_ENV=staging`) |
 
 - Si hPanel no permite usar un subdominio como sitio nuevo, crea la app con un **subdominio gratis** `*.hostingersite.com` y pon esa URL en `NEXT_PUBLIC_SITE_URL` de staging (y en la variable `STAGING_URL` del paso 7). Anótalo en Trello.
-- El plan Business incluye un número limitado de Web Apps; necesitamos **2**. Si el panel no deja crear la segunda, revisar el plan con Hostinger. **Pendiente humano.**
+- Necesitamos **2** Web Apps. El plan Unlimited incluye sitios ilimitados; si el panel no deja crear la segunda, revisar con Hostinger. **Pendiente humano.**
 - Staging **nunca** se indexa: `robots.txt` bloquea todo y cada respuesta lleva `X-Robots-Tag: noindex, nofollow` (lo decide `APP_ENV=staging` en el build).
 
 ---
