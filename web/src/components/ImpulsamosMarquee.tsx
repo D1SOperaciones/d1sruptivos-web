@@ -9,7 +9,7 @@ const items = Array.from({ length: 6 });
  *  - Only the first tagline is exposed to assistive tech; every repetition
  *    exists for the visual loop, so it is aria-hidden and marked as a clone.
  *  - The brain icon is decorative (alt="").
- *  - Pauses on hover and with the pause button (WCAG 2.2.2). With reduced
+ *  - Keeps moving on hover; pauses with the pause button (WCAG 2.2.2). With reduced
  *    motion it does not move: clones and the button are hidden and the single
  *    tagline is centered.
  *  - White on #0000ff is 8.6:1.

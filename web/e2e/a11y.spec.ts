@@ -2,6 +2,7 @@ import { expect, test } from "./fixtures";
 import { caseStudies } from "../src/lib/data";
 import { mockQuoteBackend } from "./quote-helpers";
 import { expectNoSeriousViolations, revealAll } from "./a11y-helpers";
+import { TEAM_PAGE_ENABLED } from "../src/lib/features";
 
 /**
  * Automated WCAG 2.1 AA audit (axe-core): no serious/critical violations on
@@ -10,7 +11,7 @@ import { expectNoSeriousViolations, revealAll } from "./a11y-helpers";
 const ROUTES = [
   "/",
   "/cotizar",
-  "/equipo",
+  ...(TEAM_PAGE_ENABLED ? ["/equipo"] : []),
   "/aviso-de-privacidad",
   "/terminos",
   ...caseStudies.map((c) => `/portafolio/${c.slug}`),

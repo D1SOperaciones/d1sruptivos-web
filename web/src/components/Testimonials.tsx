@@ -6,7 +6,7 @@ import Icon from "./Icon";
 const testimonials = [
   {
     quote:
-      "D1SRUPTIVOS le dio a Sunflower Garden una imagen digital a la altura de lo que ofrecemos en tienda. El sitio web y las campañas nos han traído clientes nuevos cada semana.",
+      "D1SRUPTIVOS le dio a Sunflower Garden una imagen digital a la altura de lo que ofrecemos en tienda. El sitio web y las campañas nos trajeron clientes nuevos cada semana.",
     author: "Sunflower Garden",
   },
   {

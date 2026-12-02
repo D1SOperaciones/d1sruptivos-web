@@ -14,6 +14,8 @@
  *    these GET-only pages.
  */
 
+import { TEAM_PAGE_ENABLED } from "./features";
+
 export interface LegacyRedirect {
   /** Old path (as it appeared in links: decoded, without trailing slash). */
   source: string;
@@ -36,7 +38,7 @@ export const LEGACY_REDIRECTS: readonly LegacyRedirect[] = [
   // Wix site (d1sruptivos.wixsite.com/home), in case its paths were ever
   // linked under the own domain. /contacto is covered above.
   { source: "/contact", destination: "/cotizar", origin: "wix" },
-  { source: "/team", destination: "/equipo", origin: "wix" },
+  { source: "/team", destination: TEAM_PAGE_ENABLED ? "/equipo" : "/", origin: "wix" },
   // "D1 HUB" pages with no public equivalent: home is the closest entry point.
   { source: "/members", destination: "/", origin: "wix" },
   { source: "/photo-albums", destination: "/", origin: "wix" },

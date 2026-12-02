@@ -5,6 +5,7 @@ import { expectNoHorizontalOverflow } from "./helpers";
 import { caseStudies } from "../src/lib/data";
 import { LEGAL_PENDING_MARKER } from "../src/lib/legal";
 import { resolveQuoteConfig } from "../src/lib/quote/config";
+import { TEAM_PAGE_ENABLED } from "../src/lib/features";
 
 /**
  * Launch gate (QA final). Cross-browser smoke that also runs on the extra
@@ -26,7 +27,7 @@ import { resolveQuoteConfig } from "../src/lib/quote/config";
 const SMOKE_ROUTES = [
   "/",
   "/cotizar",
-  "/equipo",
+  ...(TEAM_PAGE_ENABLED ? ["/equipo"] : []),
   "/aviso-de-privacidad",
   "/terminos",
   ...caseStudies.map((project) => `/portafolio/${project.slug}`),
@@ -76,11 +77,11 @@ test.describe("launch smoke (every browser project)", () => {
     });
   }
 
-  test("nav reaches /equipo and back to a home section", async ({ page }) => {
+  test("nav reaches /cotizar from the home page", async ({ page }) => {
     await page.goto("/");
     await openMenuIfCollapsed(page);
-    await page.locator("header").getByRole("link", { name: "Equipo" }).click();
-    await expect(page).toHaveURL(/\/equipo$/);
+    await page.locator("header").getByRole("link", { name: "Cotiza tu proyecto" }).click();
+    await expect(page).toHaveURL(/\/cotizar$/);
   });
 
   test("unknown URL returns the branded 404", async ({ page }) => {

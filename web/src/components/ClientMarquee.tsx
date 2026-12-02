@@ -16,7 +16,7 @@ const clients = caseStudies
  *    (visible for isotipo-only logos, visually hidden otherwise).
  *  - The second copy only exists for the seamless loop: hidden from assistive
  *    tech and out of the tab order, so each client is announced/tabbed once.
- *  - Pauses on hover/focus and with MarqueeToggle; static under reduced motion
+ *  - Keeps moving on hover; pauses on keyboard focus and with MarqueeToggle; static under reduced motion
  *    (see `.marquee` in globals.css).
  */
 export default function ClientMarquee() {
