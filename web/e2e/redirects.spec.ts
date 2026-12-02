@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { LEGACY_REDIRECTS } from "../src/lib/legacy-redirects";
+import { TEAM_PAGE_ENABLED } from "../src/lib/features";
 
 /**
  * 301 redirects from the previous sites (docs/redirecciones-301.md).
@@ -22,7 +23,7 @@ const EXPECTED: Record<string, string> = {
   "/contacto": "/cotizar",
   "/termsprivacy": "/aviso-de-privacidad",
   "/contact": "/cotizar",
-  "/team": "/equipo",
+  "/team": TEAM_PAGE_ENABLED ? "/equipo" : "/",
   "/members": "/",
   "/photo-albums": "/",
   "/limones": "/",
@@ -32,7 +33,7 @@ const EXPECTED: Record<string, string> = {
 const LIVE_ROUTES = [
   "/",
   "/cotizar",
-  "/equipo",
+  ...(TEAM_PAGE_ENABLED ? ["/equipo"] : []),
   "/aviso-de-privacidad",
   "/terminos",
   "/portafolio/sunflower-garden",
@@ -65,7 +66,7 @@ test.describe("matching variants", () => {
   test("case-insensitive: /Contacto and /TEAM", async ({ request, baseURL }) => {
     for (const [source, destination] of [
       ["/Contacto", "/cotizar"],
-      ["/TEAM", "/equipo"],
+      ["/TEAM", TEAM_PAGE_ENABLED ? "/equipo" : "/"],
       ["/Home", "/"],
     ]) {
       const res = await request.get(source, { maxRedirects: 0 });

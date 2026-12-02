@@ -9,12 +9,13 @@ import {
   FOUNDING_YEAR,
   LOCATION_LABEL,
 } from "@/lib/contact";
+import { TEAM_PAGE_ENABLED } from "@/lib/features";
 
 const navLinks = [
   { href: "/#servicios", label: "Servicios" },
   { href: "/#portafolio", label: "Portafolio" },
   { href: "/#nosotros", label: "Nosotros" },
-  { href: "/equipo", label: "Equipo" },
+  ...(TEAM_PAGE_ENABLED ? [{ href: "/equipo", label: "Equipo" }] : []),
 ];
 
 const legalLinks = [

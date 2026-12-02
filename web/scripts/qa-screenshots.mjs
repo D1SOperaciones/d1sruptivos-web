@@ -24,7 +24,6 @@ mkdirSync(OUT, { recursive: true });
 const ROUTES = [
   ["home", "/"],
   ["cotizar", "/cotizar"],
-  ["equipo", "/equipo"],
   ["404", "/qa-ruta-inexistente"],
   ["sunflower-garden", "/portafolio/sunflower-garden"],
   ["comexi", "/portafolio/comexi"],

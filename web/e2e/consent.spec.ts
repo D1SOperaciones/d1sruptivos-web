@@ -153,8 +153,8 @@ test.describe("cookie consent: first visit", () => {
     await expect(banner(page)).toBeVisible();
     const width = page.viewportSize()?.width ?? 1280;
     if (width < 768) await page.getByRole("button", { name: "Abrir menú" }).click();
-    await page.locator("header").getByRole("link", { name: "Equipo" }).click();
-    await expect(page).toHaveURL(/\/equipo$/);
+    await page.locator("header").getByRole("link", { name: "Cotiza tu proyecto" }).click();
+    await expect(page).toHaveURL(/\/cotizar$/);
   });
 
   test("publishes --consent-banner-height for floating buttons", async ({ page }) => {

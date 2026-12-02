@@ -1,6 +1,7 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { expectNoHorizontalOverflow } from "./helpers";
+import { TEAM_PAGE_ENABLED } from "../src/lib/features";
 
 // Keep in sync with web/src/lib/contact.ts (WHATSAPP_NUMBER / messages).
 const WHATSAPP_NUMBER = "528135767473";
@@ -12,7 +13,7 @@ const CASE_MESSAGE =
 const pages: { path: string; message: string }[] = [
   { path: "/", message: DEFAULT_MESSAGE },
   { path: "/cotizar", message: DEFAULT_MESSAGE },
-  { path: "/equipo", message: DEFAULT_MESSAGE },
+  ...(TEAM_PAGE_ENABLED ? [{ path: "/equipo", message: DEFAULT_MESSAGE }] : []),
   { path: `/portafolio/${CASE_SLUG}`, message: CASE_MESSAGE },
 ];
 

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import Enter from "@/components/Enter";
 import Reveal from "@/components/Reveal";
 import PlaceholderAvatar from "@/components/PlaceholderAvatar";
 import { team } from "@/lib/data";
+import { TEAM_PAGE_ENABLED } from "@/lib/features";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -14,6 +16,9 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default function EquipoPage() {
+  // Hidden until the team photos are ready (src/lib/features.ts).
+  if (!TEAM_PAGE_ENABLED) notFound();
+
   return (
     <>
       <section className="relative overflow-hidden px-6 pt-20 pb-16 sm:pt-28">

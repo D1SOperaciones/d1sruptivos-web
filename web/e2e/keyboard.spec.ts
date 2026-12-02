@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures";
 import { mockQuoteBackend, TEST_VISITOR } from "./quote-helpers";
 import { activeElementInfo, tabUntil } from "./a11y-helpers";
+import { TEAM_PAGE_ENABLED } from "../src/lib/features";
 
 /**
  * Keyboard-only navigation (WCAG 2.1.1, 2.4.1, 2.4.3, 2.4.7): Tab / Shift+Tab
@@ -38,14 +39,22 @@ test.describe("skip link and Nav", () => {
       await expect(page.getByRole("button", { name: "Abrir menú" })).toBeFocused();
       return;
     }
-    const expected = ["Servicios", "Portafolio", "Nosotros", "Equipo", "Cotiza tu proyecto"];
+    const expected = [
+      "Servicios",
+      "Portafolio",
+      "Nosotros",
+      ...(TEAM_PAGE_ENABLED ? ["Equipo"] : []),
+      "Cotiza tu proyecto",
+    ];
     for (const name of expected) {
       await page.keyboard.press("Tab");
       await expect(page.locator("header").getByRole("link", { name, exact: true })).toBeFocused();
     }
     // Shift+Tab goes back.
     await page.keyboard.press("Shift+Tab");
-    await expect(page.locator("header").getByRole("link", { name: "Equipo" })).toBeFocused();
+    await expect(
+      page.locator("header").getByRole("link", { name: expected[expected.length - 2], exact: true }),
+    ).toBeFocused();
   });
 
   test("focused elements show a visible focus indicator", async ({ page }) => {
@@ -93,9 +102,9 @@ test.describe("mobile menu", () => {
     await page.goto("/");
     await tabUntil(page, "header button[aria-controls='mobile-menu']");
     await page.keyboard.press("Enter");
-    await tabUntil(page, "#mobile-menu a[href='/equipo']");
+    await tabUntil(page, "#mobile-menu a[href='/cotizar']");
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/equipo$/);
+    await expect(page).toHaveURL(/\/cotizar$/);
     await expect(page.locator("#mobile-menu")).toBeHidden();
   });
 
