@@ -38,8 +38,10 @@ export default function Footer() {
             <h3 className="mb-4 text-sm font-semibold tracking-wide text-text-tertiary uppercase">
               Ubicación
             </h3>
-            <div className="flex items-start gap-3 text-sm text-text-secondary">
-              <MapPinIcon className="mt-0.5 shrink-0 text-primary" />
+            <div className="flex items-center gap-3 text-sm text-text-secondary">
+              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                <MapPinIcon className="h-4 w-4" />
+              </span>
               <span>{LOCATION_LABEL}</span>
             </div>
           </div>
@@ -50,7 +52,9 @@ export default function Footer() {
             </h3>
             <ul className="space-y-3 text-sm text-text-secondary">
               <li className="flex items-center gap-3">
-                <MailIcon className="shrink-0 text-primary" />
+                <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                  <MailIcon className="h-4 w-4" />
+                </span>
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
                   className="transition-colors hover:text-text"
@@ -59,7 +63,9 @@ export default function Footer() {
                 </a>
               </li>
               <li className="flex items-center gap-3">
-                <PhoneIcon className="shrink-0 text-primary" />
+                <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                  <PhoneIcon className="h-4 w-4" />
+                </span>
                 <a
                   href={`tel:${CONTACT_PHONE.replace(/\s/g, "")}`}
                   className="transition-colors hover:text-text"

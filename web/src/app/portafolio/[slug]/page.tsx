@@ -58,7 +58,9 @@ export default async function CaseStudyPage({ params }: PageProps) {
   // Text on the brand panel adapts to the brand color (the color never changes).
   const panelTextColor = readableTextOn(project.brandColor);
   const services = project.detailServices ?? project.tags.map((tag) => tagLabels[tag]);
-  const overlapTestimonial = Boolean(project.testimonial && project.website && project.webShot);
+  // Only real screenshots are shown: a case without one (TODO(contenido)) shows no empty frame.
+  const webShotSrc = project.website ? project.webShot : undefined;
+  const overlapTestimonial = Boolean(project.testimonial && webShotSrc);
   const testimonialCard = project.testimonial && (
     <div className="relative mx-auto max-w-4xl rounded-2xl border border-border bg-card px-8 py-10 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)] sm:px-14">
       <div aria-hidden="true" className="mb-4 flex justify-center gap-1 text-primary">
@@ -262,7 +264,7 @@ export default async function CaseStudyPage({ params }: PageProps) {
           </WheelStage>
         </div>
 
-        {(extraImages.some(Boolean) || project.website) && (
+        {(extraImages.some(Boolean) || webShotSrc) && (
           <div className="mx-auto mt-20 max-w-4xl space-y-10">
             {extraImages.some(Boolean) && (
               <div className="flex flex-wrap items-center justify-center gap-10">
@@ -275,9 +277,9 @@ export default async function CaseStudyPage({ params }: PageProps) {
                 )}
               </div>
             )}
-            {project.website && (
+            {webShotSrc && (
               <Reveal>
-                <WebShot src={project.webShot} client={project.client} />
+                <WebShot src={webShotSrc} client={project.client} />
               </Reveal>
             )}
           </div>
@@ -354,36 +356,23 @@ function ExtraImage({ src, alt }: { src: string; alt: string }) {
   );
 }
 
-function WebShot({ src, client }: { src?: string; client: string }) {
+function WebShot({ src, client }: { src: string; client: string }) {
   return (
-    <div
-      className={`overflow-hidden rounded-2xl border ${
-        src
-          ? "border-border bg-page shadow-[0_40px_120px_-40px_rgba(0,0,255,0.45)]"
-          : "border-dashed border-text/20"
-      }`}
-    >
+    <div className="overflow-hidden rounded-2xl border border-border bg-page shadow-[0_40px_120px_-40px_rgba(0,0,255,0.45)]">
       <div className="flex items-center gap-1.5 border-b border-border px-4 py-3">
         <span className="h-2.5 w-2.5 rounded-full bg-text/20" />
         <span className="h-2.5 w-2.5 rounded-full bg-text/20" />
         <span className="h-2.5 w-2.5 rounded-full bg-text/20" />
       </div>
-      {src ? (
-        <Image
-          src={src}
-          alt={`Sitio web de ${client} en computadora y celular`}
-          width={1920}
-          height={1200}
-          sizes="(max-width: 896px) 100vw, 896px"
-          quality={90}
-          className="block aspect-[16/10] h-auto w-full"
-        />
-      ) : (
-        // TODO(contenido): replace with the real website screenshot for each client.
-        <div className="flex aspect-[16/10] items-center justify-center px-6 text-center text-sm font-semibold tracking-widest text-text/40 uppercase">
-          Captura de la web
-        </div>
-      )}
+      <Image
+        src={src}
+        alt={`Sitio web de ${client} en computadora y celular`}
+        width={1920}
+        height={1200}
+        sizes="(max-width: 896px) 100vw, 896px"
+        quality={90}
+        className="block aspect-[16/10] h-auto w-full"
+      />
     </div>
   );
 }

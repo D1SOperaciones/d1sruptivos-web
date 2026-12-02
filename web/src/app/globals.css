@@ -30,11 +30,15 @@
  */
 :root,
 [data-theme="dark"] {
+  /* Native controls (checkboxes, select arrow and list, scrollbars) follow the
+     dark surface instead of rendering as white OS widgets. */
+  color-scheme: dark;
   --color-page: var(--color-bg-dark);
   --color-text: var(--color-white);
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --color-page: var(--color-bg-light);
   --color-text: var(--color-bg-dark);
 }
