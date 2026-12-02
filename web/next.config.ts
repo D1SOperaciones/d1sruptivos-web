@@ -3,6 +3,7 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import { checkBuildEnv, formatEnvBanner } from "./src/lib/deploy-env";
 import { getExplicitAppEnv, isStaging } from "./src/lib/env";
 import { siteRedirectRules } from "./src/lib/host-redirects";
+import { moveSentryLoadersToEnv } from "./src/lib/monitoring/sentry-build";
 import { securityHeaders } from "./src/lib/security-headers";
 
 // -----------------------------------------------------------------------------
@@ -40,6 +41,18 @@ const nextConfig: NextConfig = {
   },
   // Do not advertise the framework (X-Powered-By: Next.js).
   poweredByHeader: false,
+  experimental: {
+    // Turbopack runs webpack loaders (Sentry's valueInjectionLoader on
+    // instrumentation*.ts) and PostCSS (Tailwind) in Node.js. By default it
+    // spawns a pool of child processes and talks to them over local sockets;
+    // Hostinger's shared hosting kills them ("node process exited before we
+    // could connect to it"), so the build failed. Worker threads run the same
+    // work inside the build process. In this mode Turbopack can mix up jobs
+    // between worker kinds, so Sentry's loaders are removed below
+    // (moveSentryLoadersToEnv) and only the PostCSS worker remains.
+    // See docs/deploy-hostinger.md.
+    turbopackPluginRuntimeStrategy: "workerThreads",
+  },
   ...(declaredAppEnv ? { env: { NEXT_PUBLIC_APP_ENV: declaredAppEnv } } : {}),
   async headers() {
     return [
@@ -84,7 +97,7 @@ const uploadSourceMaps = Boolean(
     process.env.SENTRY_PROJECT,
 );
 
-export default withSentryConfig(nextConfig, {
+export default moveSentryLoadersToEnv(withSentryConfig(nextConfig, {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   // Outside CI the token is not passed at all: local builds never call Sentry.
@@ -99,4 +112,4 @@ export default withSentryConfig(nextConfig, {
   silent: !uploadSourceMaps,
   // Do not send the plugin's own usage telemetry to Sentry.
   telemetry: false,
-});
+}));
