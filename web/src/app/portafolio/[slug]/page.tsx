@@ -139,16 +139,13 @@ export default async function CaseStudyPage({ params }: PageProps) {
               ))}
             </div>
 
-            {(project.location || project.website || project.clientSince) && (
+            {(project.location || project.website) && (
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-text/60">
                 {project.location && (
                   <span className="inline-flex items-center gap-1.5">
                     <Icon name="location_on" size={18} className="text-text-secondary" />
                     {project.location}
                   </span>
-                )}
-                {project.clientSince && (
-                  <span>Cliente D1SRUPTIVOS desde {project.clientSince}</span>
                 )}
                 {project.website && (
                   <a

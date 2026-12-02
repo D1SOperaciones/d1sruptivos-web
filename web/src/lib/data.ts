@@ -86,8 +86,6 @@ export interface CaseStudy {
   isotipo?: string;
   /** City/zone shown as a small badge under the headline. */
   location?: string;
-  /** Year the client started working with the agency. */
-  clientSince?: number;
   /** Real live site of the client, linked near the CTA. */
   website?: string;
   /** 16:10 mockup of the client's live site (desktop + mobile) shown in the case-study "web capture" frame. */
@@ -180,7 +178,6 @@ export const caseStudies: CaseStudy[] = [
     cardInk: "#FFFFEE",
     brandColor: "#FFFFEE",
     location: "Guadalajara, Jalisco — ZMG",
-    clientSince: 2021,
     website: "https://sunflowergarden.mx/",
     webShot: "/clients/sunflower-garden/web-mockup.webp",
     detailServices: [
@@ -286,7 +283,6 @@ export const caseStudies: CaseStudy[] = [
     cardInk: "#E6D6CF",
     brandColor: "#64262C",
     location: "Monterrey, Nuevo León",
-    clientSince: 2024,
     website: "https://romeroflowershop.com/",
     webShot: "/clients/romero-flower/web-mockup-v2.webp",
     stats: [
@@ -396,7 +392,6 @@ export const caseStudies: CaseStudy[] = [
     cardOriginalLogo: true,
     brandColor: "#303030",
     location: "Monterrey, Nuevo León — COMEXI Latinoamericana",
-    clientSince: 2025,
     website: "https://comexi.com/",
     detailServices: [
       "Identidad de marca en México",
