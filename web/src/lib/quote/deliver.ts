@@ -79,13 +79,20 @@ export async function deliverLead(
       outcome.followUp = async () => {
         const failures = await result.followUp();
         if (failures.length > 0) {
-          logQuote("error", "GHL follow-up failed (tags / note)", { key, errors: failures });
+          logQuote(
+            "error",
+            result.returningLead
+              ? "GHL follow-up failed (tags / note / returning-lead tag: the team may not be alerted)"
+              : "GHL follow-up failed (tags / note)",
+            { key, errors: failures },
+          );
         }
       };
       logQuote("info", "lead delivered to GHL API", {
         key,
         contact: result.contactCreated ? "created" : "updated",
         opportunity: result.opportunity,
+        returningLead: result.returningLead,
       });
       return outcome;
     } catch (error) {

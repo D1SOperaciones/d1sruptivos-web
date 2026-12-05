@@ -151,11 +151,12 @@ Settings → **Custom Fields** → Add Field → modelo **Contact**. El sitio lo
 
 - **Contactos**: el upsert de la API respeta **Settings → Business Profile → "Allow Duplicate Contact"**. Recomendado: **desactivado** (GHL busca por email y teléfono y actualiza el existente). Si se activa, configurar la prioridad **Email → Teléfono**.
 - **Oportunidades**: si el contacto ya existe y tiene una oportunidad **abierta en este pipeline creada hace menos de 24 h**, el sitio la reutiliza (no crea otra) y solo agrega la nota. Si es más vieja, crea una nueva. Si en la subcuenta **no** se permiten oportunidades duplicadas (Settings → Opportunities → "Allow duplicate opportunities"), GHL responde 400 "duplicate opportunity" cuando el contacto ya tiene una abierta en el pipeline (aunque sea vieja, o tan reciente que la búsqueda de GHL todavía no la indexa). En ese caso el sitio vuelve a buscar (hasta 3 veces, sin límite de antigüedad) y **reutiliza** esa oportunidad abierta, agrega la nota y registra un aviso. Solo si no la encuentra pasa al webhook / correo de respaldo.
+- **Cliente que regresa** (oportunidad reutilizada tras ese 400 con **más de 24 h**, o sin fecha válida): como no se crea ni se mueve ninguna oportunidad, "Lead web" no corre. Para que ventas se entere, después de la nota el sitio **quita y vuelve a poner** la etiqueta `cotizar-recurrente` (así "Contact Tag Added" se dispara aunque la etiqueta hubiera quedado puesta) y lo atiende el workflow **"Lead web recurrente"** (3.6, paso 8). La oportunidad **no** se mueve de etapa (no se altera el estado de ventas). Si poner la etiqueta falla, se registra como error (Sentry): "the team may not be alerted".
 - **Doble envío** (doble clic, reintento): la clave de idempotencia lo frena antes de llegar a GHL (sección 9).
 
 ### 3.5 Etiquetas
 
-El sitio agrega (sin borrar las existentes) `web`, `cotizar` y `utm:<fuente>` si hay `utm_source` (en minúsculas, sin acentos, solo `a-z 0-9 . _ -`, máx. 40; p. ej. `utm:google-ads`).
+El sitio agrega (sin borrar las existentes) `web`, `cotizar` y `utm:<fuente>` si hay `utm_source` (en minúsculas, sin acentos, solo `a-z 0-9 . _ -`, máx. 40; p. ej. `utm:google-ads`). Solo para un cliente que regresa (3.4): `cotizar-recurrente`, que se quita y se vuelve a poner en cada solicitud.
 
 ### 3.6 Workflow "Lead web" (confirmación, aviso, tarea, recordatorio)
 
@@ -175,6 +176,12 @@ Automation → Workflows → Create Workflow → Start from scratch. Nombre **"L
 5. **Tarea**: **Add Task** "Contactar lead web: {{contact.company_name}}", asignada al responsable de ventas, vencimiento **[PENDIENTE: SLA de respuesta]** (p. ej. 1 día hábil).
 6. **Recordatorio**: **Wait** [mismo SLA] → If/Else: la oportunidad sigue en la etapa "Nuevo lead web" → **Internal Notification** "Lead web sin atender: {{contact.company_name}}".
 7. **Save** y **Publish**.
+8. **Workflow aparte "Lead web recurrente"** (cliente que regresa con una oportunidad abierta de más de 24 h; ver 3.4):
+   - **Trigger: Contact Tag Added** = `cotizar-recurrente`. Allow re-entry = **Sí**.
+   - **Internal Notification** → Email al equipo: asunto "Lead web RECURRENTE: {{contact.company_name}}", con los mismos datos del paso 4 y el aviso "Ya tenía una oportunidad abierta; la nueva solicitud está en las notas del contacto".
+   - **Add Task** "Contactar lead web recurrente: {{contact.company_name}}", mismo responsable y vencimiento [PENDIENTE: SLA de respuesta].
+   - **Remove Tag** `cotizar-recurrente` al final (el sitio también la quita antes de ponerla, así que no es crítico).
+   - **No** enviar confirmación al prospecto desde aquí: si se quiere, reutilizar la protección anti-reenvío del paso 3.
 
 ### 3.7 Plan B: webhook de entrada
 
