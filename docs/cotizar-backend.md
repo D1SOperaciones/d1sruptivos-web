@@ -150,7 +150,7 @@ Settings → **Custom Fields** → Add Field → modelo **Contact**. El sitio lo
 ### 3.4 Duplicados
 
 - **Contactos**: el upsert de la API respeta **Settings → Business Profile → "Allow Duplicate Contact"**. Recomendado: **desactivado** (GHL busca por email y teléfono y actualiza el existente). Si se activa, configurar la prioridad **Email → Teléfono**.
-- **Oportunidades**: si el contacto ya existe y tiene una oportunidad **abierta en este pipeline creada hace menos de 24 h**, el sitio la reutiliza (no crea otra) y solo agrega la nota. Si es más vieja, crea una nueva. Verificar en **Settings → Opportunities** si existe la opción "Allow duplicate opportunities": si está desactivada, GHL rechazaría la nueva oportunidad de un cliente que regresa; en ese caso el sitio pasa al webhook / correo de respaldo (el lead no se pierde, pero conviene activarla).
+- **Oportunidades**: si el contacto ya existe y tiene una oportunidad **abierta en este pipeline creada hace menos de 24 h**, el sitio la reutiliza (no crea otra) y solo agrega la nota. Si es más vieja, crea una nueva. Si en la subcuenta **no** se permiten oportunidades duplicadas (Settings → Opportunities → "Allow duplicate opportunities"), GHL responde 400 "duplicate opportunity" cuando el contacto ya tiene una abierta en el pipeline (aunque sea vieja, o tan reciente que la búsqueda de GHL todavía no la indexa). En ese caso el sitio vuelve a buscar (hasta 3 veces, sin límite de antigüedad) y **reutiliza** esa oportunidad abierta, agrega la nota y registra un aviso. Solo si no la encuentra pasa al webhook / correo de respaldo.
 - **Doble envío** (doble clic, reintento): la clave de idempotencia lo frena antes de llegar a GHL (sección 9).
 
 ### 3.5 Etiquetas

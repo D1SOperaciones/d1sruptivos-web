@@ -84,7 +84,8 @@ test.describe("Sentry in the browser (fake DSN)", () => {
     expect(body).toContain('"environment":"development"');
     expect(body).not.toContain("{{auto}}"); // no IP address inference
     expect(body).not.toContain("d1s_consent"); // no cookies
-    expect(envelopes.some((e) => e.body.includes(CLIENT_ERROR))).toBe(true);
+    // The `request` event fires before the route handler records the envelope: poll.
+    await expect.poll(() => envelopes.some((e) => e.body.includes(CLIENT_ERROR))).toBe(true);
     expect(direct).toEqual([]);
   });
 
