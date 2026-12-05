@@ -273,6 +273,69 @@ test.describe("GHL API v2 client", () => {
     }
   });
 
+  test("a 'duplicate opportunity' refusal reuses the open one once the search index catches up", async () => {
+    const state = defaultGhlState();
+    state.contactIsNew = false;
+    state.refuseDuplicateOpportunities = true;
+    state.searchMisses = 2; // first search (pre-create) and first retry miss it
+    state.existingOpportunities.push({
+      id: "OppIndexLag000000001",
+      contactId: FAKE_CONTACT_ID,
+      pipelineId: FAKE_PIPELINE_ID,
+      createdAt: new Date(Date.now() - 5_000).toISOString(),
+    });
+    const ghl = await startFakeGhl(state);
+    try {
+      const result = await sendLeadToGhlApi(GHL, leadOf(), { ...FAST, baseUrl: ghl.baseUrl });
+      expect(result).toMatchObject({ opportunity: "reused", opportunityId: "OppIndexLag000000001" });
+      expect(result.warnings.join(" ")).toContain("duplicate opportunity");
+      expect(ghl.requests.filter((r) => r.path === "/opportunities/")).toHaveLength(1);
+      expect(ghl.requests.filter((r) => r.path === "/opportunities/search")).toHaveLength(3);
+    } finally {
+      await ghl.close();
+    }
+  });
+
+  test("a 'duplicate opportunity' refusal reuses an OLD open opportunity (> 24 h) too", async () => {
+    const state = defaultGhlState();
+    state.contactIsNew = false;
+    state.refuseDuplicateOpportunities = true;
+    state.existingOpportunities.push({
+      id: "OppOldOpen0000000001",
+      contactId: FAKE_CONTACT_ID,
+      pipelineId: FAKE_PIPELINE_ID,
+      createdAt: new Date(Date.now() - 10 * 24 * 3600_000).toISOString(),
+    });
+    const ghl = await startFakeGhl(state);
+    try {
+      const result = await sendLeadToGhlApi(GHL, leadOf(), { ...FAST, baseUrl: ghl.baseUrl });
+      expect(result).toMatchObject({ opportunity: "reused", opportunityId: "OppOldOpen0000000001" });
+    } finally {
+      await ghl.close();
+    }
+  });
+
+  test("a 'duplicate opportunity' refusal with nothing to reuse still fails (fallback runs)", async () => {
+    const state = defaultGhlState();
+    state.contactIsNew = false;
+    state.refuseDuplicateOpportunities = true;
+    state.searchMisses = 99; // the search never shows it
+    state.existingOpportunities.push({
+      id: "OppNeverIndexed00001",
+      contactId: FAKE_CONTACT_ID,
+      pipelineId: FAKE_PIPELINE_ID,
+      createdAt: new Date().toISOString(),
+    });
+    const ghl = await startFakeGhl(state);
+    try {
+      await expect(sendLeadToGhlApi(GHL, leadOf(), { ...FAST, baseUrl: ghl.baseUrl })).rejects.toThrow(
+        /create_opportunity failed: HTTP 400 \(Can not create duplicate opportunity/,
+      );
+    } finally {
+      await ghl.close();
+    }
+  });
+
   test("retries ONCE on 5xx and on 429, then succeeds", async () => {
     const ghl = await startFakeGhl({ ...defaultGhlState(), failures: { upsert: [502], create: [429] } });
     try {

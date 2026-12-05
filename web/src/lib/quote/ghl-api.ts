@@ -56,6 +56,8 @@ const MAX_RETRY_AFTER_MS = 1500;
 const CUSTOM_FIELDS_TTL_MS = 10 * 60 * 1000;
 const CUSTOM_FIELDS_FAILURE_TTL_MS = 60 * 1000;
 const REUSE_OPPORTUNITY_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** Searches after a "duplicate opportunity" refusal (GHL indexes new ones with a delay). */
+const DUPLICATE_SEARCH_ATTEMPTS = 3;
 
 /**
  * Contact custom fields, by GHL `fieldKey` (Settings -> Custom Fields ->
@@ -115,11 +117,27 @@ export class GhlApiError extends Error {
   constructor(
     readonly step: GhlStep,
     readonly reason: string,
-    detail?: string,
+    readonly detail?: string,
+    /** HTTP status of the final GHL answer, when there was one. */
+    readonly status?: number,
   ) {
     super(`GHL ${step} failed: ${reason}${detail ? ` (${detail})` : ""}`);
     this.name = "GhlApiError";
   }
+}
+
+/**
+ * GHL refuses a second open opportunity of the same contact in a pipeline
+ * when the sub-account does not allow duplicate opportunities:
+ * HTTP 400 "Can not create duplicate opportunity for the contact."
+ */
+export function isDuplicateOpportunityError(error: unknown): boolean {
+  return (
+    error instanceof GhlApiError &&
+    error.step === "create_opportunity" &&
+    error.status === 400 &&
+    /duplicate opportunity/i.test(error.detail ?? "")
+  );
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -414,7 +432,12 @@ async function ghlRequest(config: GhlApiConfig, t: ResolvedTransport, spec: Requ
       await sleep(wait);
       continue;
     }
-    throw new GhlApiError(spec.step, `HTTP ${res.status}${attempt > 0 ? " after retry" : ""}`, await safeDetail(res));
+    throw new GhlApiError(
+      spec.step,
+      `HTTP ${res.status}${attempt > 0 ? " after retry" : ""}`,
+      await safeDetail(res),
+      res.status,
+    );
   }
   // Unreachable: the loop either returns or throws.
   throw new GhlApiError(spec.step, "exhausted");
@@ -485,6 +508,7 @@ async function findRecentOpenOpportunity(
   contactId: string,
   now: number,
   deadline: number,
+  maxAgeMs: number = REUSE_OPPORTUNITY_WINDOW_MS,
 ): Promise<string | null> {
   const data = await ghlRequest(config, t, {
     step: "search_opportunity",
@@ -508,7 +532,32 @@ async function findRecentOpenOpportunity(
     if (owner !== undefined && owner !== contactId) continue;
     if (pipelineId !== undefined && pipelineId !== config.pipelineId) continue;
     const created = typeof createdAt === "string" ? Date.parse(createdAt) : NaN;
-    if (Number.isFinite(created) && now - created < REUSE_OPPORTUNITY_WINDOW_MS) return id;
+    if (maxAgeMs === Infinity || (Number.isFinite(created) && now - created < maxAgeMs)) return id;
+  }
+  return null;
+}
+
+/**
+ * After a "duplicate opportunity" refusal: any open opportunity of the contact
+ * in the pipeline (no age limit). Retries while the search index catches up.
+ */
+async function findOpenOpportunityAfterDuplicate(
+  config: GhlApiConfig,
+  t: ResolvedTransport,
+  contactId: string,
+  deadline: number,
+): Promise<string | null> {
+  for (let attempt = 0; attempt < DUPLICATE_SEARCH_ATTEMPTS; attempt++) {
+    if (attempt > 0) {
+      if (deadline - Date.now() - t.backoffMs < 100) return null;
+      await sleep(t.backoffMs * 2);
+    }
+    try {
+      const id = await findRecentOpenOpportunity(config, t, contactId, Date.now(), deadline, Infinity);
+      if (id) return id;
+    } catch {
+      return null;
+    }
   }
   return null;
 }
@@ -568,14 +617,25 @@ export async function sendLeadToGhlApi(
   if (reusedId) {
     opportunityId = reusedId;
   } else {
-    const created = await ghlRequest(config, t, {
-      step: "create_opportunity",
-      method: "POST",
-      path: "/opportunities/",
-      body: buildCreateOpportunityBody(config, lead.quote, contactId),
-      deadline,
-    });
-    opportunityId = readId(created, "opportunity", "create_opportunity");
+    try {
+      const created = await ghlRequest(config, t, {
+        step: "create_opportunity",
+        method: "POST",
+        path: "/opportunities/",
+        body: buildCreateOpportunityBody(config, lead.quote, contactId),
+        deadline,
+      });
+      opportunityId = readId(created, "opportunity", "create_opportunity");
+    } catch (error) {
+      if (!isDuplicateOpportunityError(error)) throw error;
+      // The contact already has an open opportunity in this pipeline that the
+      // search above missed: GHL's search index lags a few seconds behind a
+      // create, and an older one (> 24 h) is skipped on purpose. Reuse it.
+      reusedId = await findOpenOpportunityAfterDuplicate(config, t, contactId, deadline);
+      if (!reusedId) throw error;
+      warnings.push("GHL refused a duplicate opportunity: reused the contact's open one");
+      opportunityId = reusedId;
+    }
   }
 
   const followUp = async (): Promise<string[]> => {

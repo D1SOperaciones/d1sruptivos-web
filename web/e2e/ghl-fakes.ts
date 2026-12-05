@@ -92,6 +92,13 @@ export interface FakeGhlState {
   existingOpportunities: { id: string; contactId: string; pipelineId: string; createdAt: string }[];
   /** Never answer the upsert (timeout test). */
   hangUpsert?: boolean;
+  /**
+   * Like a sub-account without "Allow duplicate opportunities": creating a
+   * second open opportunity for the contact answers 400.
+   */
+  refuseDuplicateOpportunities?: boolean;
+  /** The first N searches answer an empty list (GHL search index lag). */
+  searchMisses?: number;
 }
 
 export function defaultGhlState(): FakeGhlState {
@@ -124,11 +131,21 @@ export async function startFakeGhl(state: FakeGhlState = defaultGhlState()): Pro
       return;
     }
     if (method === "GET" && path === "/opportunities/search") {
-      if (!fail("search")) sendJson(res, 200, { opportunities: state.existingOpportunities, meta: { total: state.existingOpportunities.length } });
+      if (fail("search")) return;
+      if (state.searchMisses) {
+        state.searchMisses -= 1;
+        sendJson(res, 200, { opportunities: [], meta: { total: 0 } });
+        return;
+      }
+      sendJson(res, 200, { opportunities: state.existingOpportunities, meta: { total: state.existingOpportunities.length } });
       return;
     }
     if (method === "POST" && path === "/opportunities/") {
       if (fail("create")) return;
+      if (state.refuseDuplicateOpportunities && state.existingOpportunities.some((o) => o.contactId === FAKE_CONTACT_ID)) {
+        sendJson(res, 400, { statusCode: 400, message: "Can not create duplicate opportunity for the contact." });
+        return;
+      }
       const id = `${FAKE_OPPORTUNITY_ID.slice(0, -1)}${created.length + 1}`;
       created.push(id);
       state.existingOpportunities.push({
