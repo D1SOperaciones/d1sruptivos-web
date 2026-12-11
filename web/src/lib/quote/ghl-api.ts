@@ -18,9 +18,17 @@
  *     contact in the pipeline created in the last 24 h (double submissions,
  *     even across instances) and reuse it.
  *  4. Create the opportunity (POST /opportunities/) in the entry stage.
+ *     If GHL refuses it as a duplicate (sub-account without "Allow duplicate
+ *     opportunities"), reuse the contact's open one. When that one is older
+ *     than 24 h it is a RETURNING lead: the workflow trigger (opportunity
+ *     created / stage changed) will not fire, so step 7 alerts the team.
  * Follow-up (run in `after()`, best effort, never fails the lead):
  *  5. Add tags (POST /contacts/{id}/tags: merges, does not replace).
  *  6. Add a note with the full request (POST /contacts/{id}/notes).
+ *  7. Returning lead only, after 5 and 6: remove and re-add the tag
+ *     `cotizar-recurrente` (DELETE then POST /contacts/{id}/tags) so the GHL
+ *     workflow "Lead web recurrente" (trigger: Contact Tag Added) fires on
+ *     every new request, even if the tag was left on the contact.
  *
  * Every request: short timeout, `redirect: "error"`, `cache: "no-store"`,
  * response bodies capped (GHL_MAX_RESPONSE_BYTES), ONE retry only on
@@ -58,6 +66,12 @@ const CUSTOM_FIELDS_FAILURE_TTL_MS = 60 * 1000;
 const REUSE_OPPORTUNITY_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** Searches after a "duplicate opportunity" refusal (GHL indexes new ones with a delay). */
 const DUPLICATE_SEARCH_ATTEMPTS = 3;
+/**
+ * Added to a returning lead (open opportunity > 24 h reused after a
+ * "duplicate opportunity" refusal). Triggers the "Lead web recurrente"
+ * workflow in GHL (docs/cotizar-backend.md, section 3.6).
+ */
+export const GHL_RETURNING_LEAD_TAG = "cotizar-recurrente";
 
 /**
  * Contact custom fields, by GHL `fieldKey` (Settings -> Custom Fields ->
@@ -111,7 +125,9 @@ export type GhlStep =
   | "search_opportunity"
   | "create_opportunity"
   | "add_tags"
-  | "add_note";
+  | "add_note"
+  | "remove_returning_tag"
+  | "add_returning_tag";
 
 export class GhlApiError extends Error {
   constructor(
@@ -371,7 +387,7 @@ async function safeDetail(res: Response): Promise<string | undefined> {
 
 interface RequestSpec {
   step: GhlStep;
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "DELETE";
   path: string;
   query?: Record<string, string>;
   body?: unknown;
@@ -502,6 +518,12 @@ function readId(data: unknown, container: "contact" | "opportunity", step: GhlSt
   return id;
 }
 
+interface FoundOpportunity {
+  id: string;
+  /** `createdAt` in epoch ms; null when GHL did not send a valid one. */
+  createdMs: number | null;
+}
+
 async function findRecentOpenOpportunity(
   config: GhlApiConfig,
   t: ResolvedTransport,
@@ -509,7 +531,7 @@ async function findRecentOpenOpportunity(
   now: number,
   deadline: number,
   maxAgeMs: number = REUSE_OPPORTUNITY_WINDOW_MS,
-): Promise<string | null> {
+): Promise<FoundOpportunity | null> {
   const data = await ghlRequest(config, t, {
     step: "search_opportunity",
     method: "GET",
@@ -532,7 +554,8 @@ async function findRecentOpenOpportunity(
     if (owner !== undefined && owner !== contactId) continue;
     if (pipelineId !== undefined && pipelineId !== config.pipelineId) continue;
     const created = typeof createdAt === "string" ? Date.parse(createdAt) : NaN;
-    if (maxAgeMs === Infinity || (Number.isFinite(created) && now - created < maxAgeMs)) return id;
+    const createdMs = Number.isFinite(created) ? created : null;
+    if (maxAgeMs === Infinity || (createdMs !== null && now - createdMs < maxAgeMs)) return { id, createdMs };
   }
   return null;
 }
@@ -546,15 +569,17 @@ async function findOpenOpportunityAfterDuplicate(
   t: ResolvedTransport,
   contactId: string,
   deadline: number,
-): Promise<string | null> {
+): Promise<FoundOpportunity | null> {
   for (let attempt = 0; attempt < DUPLICATE_SEARCH_ATTEMPTS; attempt++) {
     if (attempt > 0) {
-      if (deadline - Date.now() - t.backoffMs < 100) return null;
-      await sleep(t.backoffMs * 2);
+      const wait = t.backoffMs * 2;
+      // Same guard as ghlRequest: never sleep past the deadline.
+      if (deadline - Date.now() - wait < 100) return null;
+      await sleep(wait);
     }
     try {
-      const id = await findRecentOpenOpportunity(config, t, contactId, Date.now(), deadline, Infinity);
-      if (id) return id;
+      const found = await findRecentOpenOpportunity(config, t, contactId, Date.now(), deadline, Infinity);
+      if (found) return found;
     } catch {
       return null;
     }
@@ -567,11 +592,18 @@ export interface GhlDeliveryResult {
   opportunityId: string;
   contactCreated: boolean;
   opportunity: "created" | "reused";
+  /**
+   * The contact came back with a NEW request and GHL refused a second
+   * opportunity: the open one (> 24 h old, or of unknown age) was reused, so
+   * no "opportunity created" workflow runs. The follow-up adds
+   * GHL_RETURNING_LEAD_TAG to alert the team.
+   */
+  returningLead: boolean;
   /** Custom field keys that do not exist in the sub-account (configuration gap). */
   unmappedFields: string[];
   /** Non-fatal problems on the critical path (custom fields, search). */
   warnings: string[];
-  /** Tags + note. Run after the response; resolves to the list of failures. */
+  /** Tags + note (+ returning-lead tag). Run after the response; resolves to the list of failures. */
   followUp: () => Promise<string[]>;
 }
 
@@ -605,9 +637,10 @@ export async function sendLeadToGhlApi(
   const contactCreated = !!(upserted && typeof upserted === "object" && (upserted as { new?: unknown }).new === true);
 
   let reusedId: string | null = null;
+  let returningLead = false;
   if (!contactCreated) {
     try {
-      reusedId = await findRecentOpenOpportunity(config, t, contactId, started, deadline);
+      reusedId = (await findRecentOpenOpportunity(config, t, contactId, started, deadline))?.id ?? null;
     } catch (error) {
       warnings.push(error instanceof Error ? error.message : "GHL search_opportunity failed");
     }
@@ -631,9 +664,18 @@ export async function sendLeadToGhlApi(
       // The contact already has an open opportunity in this pipeline that the
       // search above missed: GHL's search index lags a few seconds behind a
       // create, and an older one (> 24 h) is skipped on purpose. Reuse it.
-      reusedId = await findOpenOpportunityAfterDuplicate(config, t, contactId, deadline);
-      if (!reusedId) throw error;
-      warnings.push("GHL refused a duplicate opportunity: reused the contact's open one");
+      const found = await findOpenOpportunityAfterDuplicate(config, t, contactId, deadline);
+      if (!found) throw error;
+      reusedId = found.id;
+      // Within 24 h it is the same request (double submission, index lag):
+      // the first create already started the workflow. Older, or of unknown
+      // age, it is a returning lead that must reach the team.
+      returningLead = found.createdMs === null || started - found.createdMs >= REUSE_OPPORTUNITY_WINDOW_MS;
+      warnings.push(
+        returningLead
+          ? `GHL refused a duplicate opportunity: reused the contact's open one (> 24 h, returning lead: tag ${GHL_RETURNING_LEAD_TAG})`
+          : "GHL refused a duplicate opportunity: reused the contact's open one",
+      );
       opportunityId = reusedId;
     }
   }
@@ -657,9 +699,32 @@ export async function sendLeadToGhlApi(
         deadline: followDeadline,
       }),
     ]);
-    return results.flatMap((r) =>
+    const failures = results.flatMap((r) =>
       r.status === "rejected" ? [r.reason instanceof Error ? r.reason.message : "GHL follow-up failed"] : [],
     );
+    if (returningLead) {
+      // After the note, so the workflow's alert finds it. Remove first: "Contact
+      // Tag Added" only fires if the tag was not already on the contact. A
+      // failed removal is reported, but the add is still attempted.
+      const returningTag = { tags: [GHL_RETURNING_LEAD_TAG] };
+      for (const [step, method] of [
+        ["remove_returning_tag", "DELETE"],
+        ["add_returning_tag", "POST"],
+      ] as const) {
+        try {
+          await ghlRequest(config, t, {
+            step,
+            method,
+            path: `${contactPath}/tags`,
+            body: returningTag,
+            deadline: Date.now() + t.timeoutMs,
+          });
+        } catch (error) {
+          failures.push(error instanceof Error ? error.message : `GHL ${step} failed`);
+        }
+      }
+    }
+    return failures;
   };
 
   return {
@@ -667,6 +732,7 @@ export async function sendLeadToGhlApi(
     opportunityId,
     contactCreated,
     opportunity: reusedId ? "reused" : "created",
+    returningLead,
     unmappedFields: unmapped,
     warnings,
     followUp,
