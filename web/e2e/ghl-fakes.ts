@@ -87,18 +87,25 @@ export const FAKE_CUSTOM_FIELDS = [
 
 export interface FakeGhlState {
   /** HTTP status to return per step (consumed in order; then 2xx). */
-  failures: Partial<Record<"customFields" | "upsert" | "search" | "create" | "tags" | "note", number[]>>;
+  failures: Partial<Record<"customFields" | "upsert" | "search" | "create" | "tags" | "untag" | "note", number[]>>;
   contactIsNew: boolean;
   existingOpportunities: { id: string; contactId: string; pipelineId: string; createdAt: string }[];
   /** Never answer the upsert (timeout test). */
   hangUpsert?: boolean;
+  /**
+   * Like a sub-account without "Allow duplicate opportunities": creating a
+   * second open opportunity for the contact answers 400.
+   */
+  refuseDuplicateOpportunities?: boolean;
+  /** The first N searches answer an empty list (GHL search index lag). */
+  searchMisses?: number;
 }
 
 export function defaultGhlState(): FakeGhlState {
   return { failures: {}, contactIsNew: true, existingOpportunities: [] };
 }
 
-/** Fake LeadConnector API v2 with the 6 endpoints the client uses. */
+/** Fake LeadConnector API v2 with the 7 endpoints the client uses. */
 export async function startFakeGhl(state: FakeGhlState = defaultGhlState()): Promise<HttpStub & { state: FakeGhlState }> {
   const created: string[] = [];
   const failFor = (step: keyof FakeGhlState["failures"]): number | null => state.failures[step]?.shift() ?? null;
@@ -124,11 +131,21 @@ export async function startFakeGhl(state: FakeGhlState = defaultGhlState()): Pro
       return;
     }
     if (method === "GET" && path === "/opportunities/search") {
-      if (!fail("search")) sendJson(res, 200, { opportunities: state.existingOpportunities, meta: { total: state.existingOpportunities.length } });
+      if (fail("search")) return;
+      if (state.searchMisses) {
+        state.searchMisses -= 1;
+        sendJson(res, 200, { opportunities: [], meta: { total: 0 } });
+        return;
+      }
+      sendJson(res, 200, { opportunities: state.existingOpportunities, meta: { total: state.existingOpportunities.length } });
       return;
     }
     if (method === "POST" && path === "/opportunities/") {
       if (fail("create")) return;
+      if (state.refuseDuplicateOpportunities && state.existingOpportunities.some((o) => o.contactId === FAKE_CONTACT_ID)) {
+        sendJson(res, 400, { statusCode: 400, message: "Can not create duplicate opportunity for the contact." });
+        return;
+      }
       const id = `${FAKE_OPPORTUNITY_ID.slice(0, -1)}${created.length + 1}`;
       created.push(id);
       state.existingOpportunities.push({
@@ -142,6 +159,10 @@ export async function startFakeGhl(state: FakeGhlState = defaultGhlState()): Pro
     }
     if (method === "POST" && path === `/contacts/${FAKE_CONTACT_ID}/tags`) {
       if (!fail("tags")) sendJson(res, 201, { tags: (req.body as { tags: string[] }).tags });
+      return;
+    }
+    if (method === "DELETE" && path === `/contacts/${FAKE_CONTACT_ID}/tags`) {
+      if (!fail("untag")) sendJson(res, 200, { tags: [] });
       return;
     }
     if (method === "POST" && path === `/contacts/${FAKE_CONTACT_ID}/notes`) {

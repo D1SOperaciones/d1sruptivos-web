@@ -9,6 +9,7 @@ import { deliverLead } from "../src/lib/quote/deliver";
 import { fallbackNotice, safeHeaderValue, sendFallbackEmail, type FallbackReason } from "../src/lib/quote/email";
 import {
   GHL_API_VERSION,
+  GHL_RETURNING_LEAD_TAG,
   buildGhlTags,
   resetGhlCustomFieldCache,
   sendLeadToGhlApi,
@@ -268,6 +269,134 @@ test.describe("GHL API v2 client", () => {
     try {
       const result = await sendLeadToGhlApi(GHL, leadOf(), { ...FAST, baseUrl: ghl.baseUrl });
       expect(result.opportunity).toBe("created");
+    } finally {
+      await ghl.close();
+    }
+  });
+
+  test("a 'duplicate opportunity' refusal reuses the open one once the search index catches up", async () => {
+    const state = defaultGhlState();
+    state.contactIsNew = false;
+    state.refuseDuplicateOpportunities = true;
+    state.searchMisses = 2; // first search (pre-create) and first retry miss it
+    state.existingOpportunities.push({
+      id: "OppIndexLag000000001",
+      contactId: FAKE_CONTACT_ID,
+      pipelineId: FAKE_PIPELINE_ID,
+      createdAt: new Date(Date.now() - 5_000).toISOString(),
+    });
+    const ghl = await startFakeGhl(state);
+    try {
+      const result = await sendLeadToGhlApi(GHL, leadOf(), { ...FAST, baseUrl: ghl.baseUrl });
+      // Same request seen twice (index lag), not a returning lead: no extra alert.
+      expect(result).toMatchObject({ opportunity: "reused", opportunityId: "OppIndexLag000000001", returningLead: false });
+      expect(await result.followUp()).toEqual([]);
+      expect(ghl.requests.some((r) => r.method === "DELETE")).toBe(false);
+      expect(
+        ghl.requests.filter((r) => r.path.endsWith("/tags")).map((r) => r.body),
+      ).not.toContainEqual({ tags: [GHL_RETURNING_LEAD_TAG] });
+      expect(result.warnings.join(" ")).toContain("duplicate opportunity");
+      expect(ghl.requests.filter((r) => r.path === "/opportunities/")).toHaveLength(1);
+      expect(ghl.requests.filter((r) => r.path === "/opportunities/search")).toHaveLength(3);
+    } finally {
+      await ghl.close();
+    }
+  });
+
+  test("a 'duplicate opportunity' refusal reuses an OLD open opportunity (> 24 h) too", async () => {
+    const state = defaultGhlState();
+    state.contactIsNew = false;
+    state.refuseDuplicateOpportunities = true;
+    state.existingOpportunities.push({
+      id: "OppOldOpen0000000001",
+      contactId: FAKE_CONTACT_ID,
+      pipelineId: FAKE_PIPELINE_ID,
+      createdAt: new Date(Date.now() - 10 * 24 * 3600_000).toISOString(),
+    });
+    const ghl = await startFakeGhl(state);
+    try {
+      const result = await sendLeadToGhlApi(GHL, leadOf(), { ...FAST, baseUrl: ghl.baseUrl });
+      expect(result).toMatchObject({ opportunity: "reused", opportunityId: "OppOldOpen0000000001", returningLead: true });
+      expect(result.warnings.join(" ")).toContain(GHL_RETURNING_LEAD_TAG);
+      expect(ghl.requests.some((r) => r.path.endsWith("/tags"))).toBe(false); // only in the follow-up
+
+      // Follow-up: normal tags + note, THEN remove and re-add the returning tag
+      // (so "Contact Tag Added" fires even if the tag was left on the contact).
+      expect(await result.followUp()).toEqual([]);
+      const tagCalls = ghl.requests.filter((r) => r.path === `/contacts/${FAKE_CONTACT_ID}/tags`);
+      expect(tagCalls.map((r) => [r.method, r.body])).toEqual([
+        ["POST", { tags: ["web", "cotizar", "utm:google-ads"] }],
+        ["DELETE", { tags: [GHL_RETURNING_LEAD_TAG] }],
+        ["POST", { tags: [GHL_RETURNING_LEAD_TAG] }],
+      ]);
+      const paths = ghl.requests.map((r) => `${r.method} ${r.path}`);
+      expect(paths.indexOf(`POST /contacts/${FAKE_CONTACT_ID}/notes`)).toBeLessThan(
+        paths.indexOf(`DELETE /contacts/${FAKE_CONTACT_ID}/tags`),
+      );
+    } finally {
+      await ghl.close();
+    }
+  });
+
+  test("a returning lead whose opportunity has no valid createdAt is treated as returning", async () => {
+    const state = defaultGhlState();
+    state.contactIsNew = false;
+    state.refuseDuplicateOpportunities = true;
+    state.existingOpportunities.push({
+      id: "OppNoDate00000000001",
+      contactId: FAKE_CONTACT_ID,
+      pipelineId: FAKE_PIPELINE_ID,
+      createdAt: "not-a-date",
+    });
+    const ghl = await startFakeGhl(state);
+    try {
+      const result = await sendLeadToGhlApi(GHL, leadOf(), { ...FAST, baseUrl: ghl.baseUrl });
+      expect(result).toMatchObject({ opportunity: "reused", opportunityId: "OppNoDate00000000001", returningLead: true });
+    } finally {
+      await ghl.close();
+    }
+  });
+
+  test("returning lead: a failed tag removal is reported and the tag is still added", async () => {
+    const state = defaultGhlState();
+    state.contactIsNew = false;
+    state.refuseDuplicateOpportunities = true;
+    state.failures.untag = [400];
+    state.existingOpportunities.push({
+      id: "OppOldOpen0000000002",
+      contactId: FAKE_CONTACT_ID,
+      pipelineId: FAKE_PIPELINE_ID,
+      createdAt: new Date(Date.now() - 3 * 24 * 3600_000).toISOString(),
+    });
+    const ghl = await startFakeGhl(state);
+    try {
+      const result = await sendLeadToGhlApi(GHL, leadOf(), { ...FAST, baseUrl: ghl.baseUrl });
+      const failures = await result.followUp();
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toMatch(/remove_returning_tag failed: HTTP 400/);
+      const last = ghl.requests.at(-1);
+      expect([last?.method, last?.body]).toEqual(["POST", { tags: [GHL_RETURNING_LEAD_TAG] }]);
+    } finally {
+      await ghl.close();
+    }
+  });
+
+  test("a 'duplicate opportunity' refusal with nothing to reuse still fails (fallback runs)", async () => {
+    const state = defaultGhlState();
+    state.contactIsNew = false;
+    state.refuseDuplicateOpportunities = true;
+    state.searchMisses = 99; // the search never shows it
+    state.existingOpportunities.push({
+      id: "OppNeverIndexed00001",
+      contactId: FAKE_CONTACT_ID,
+      pipelineId: FAKE_PIPELINE_ID,
+      createdAt: new Date().toISOString(),
+    });
+    const ghl = await startFakeGhl(state);
+    try {
+      await expect(sendLeadToGhlApi(GHL, leadOf(), { ...FAST, baseUrl: ghl.baseUrl })).rejects.toThrow(
+        /create_opportunity failed: HTTP 400 \(Can not create duplicate opportunity/,
+      );
     } finally {
       await ghl.close();
     }

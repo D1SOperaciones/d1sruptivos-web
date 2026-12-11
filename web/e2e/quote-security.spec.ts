@@ -7,6 +7,7 @@ import {
   evaluateSiteverify,
 } from "../src/lib/quote/turnstile";
 import { resolveQuoteConfig } from "../src/lib/quote/config";
+import { maxDuration as quoteRouteMaxDuration } from "../src/app/api/quote/route";
 
 /**
  * Unit tests (no browser, no server) for the security fixes of the
@@ -234,9 +235,8 @@ test.describe("outbound call limits", () => {
     }
   });
 
-  test("the quote route declares a bounded maxDuration", async () => {
-    const route = await import("../src/app/api/quote/route");
-    expect(route.maxDuration).toBeGreaterThan(0);
-    expect(route.maxDuration).toBeLessThanOrEqual(60);
+  test("the quote route declares a bounded maxDuration", () => {
+    expect(quoteRouteMaxDuration).toBeGreaterThan(0);
+    expect(quoteRouteMaxDuration).toBeLessThanOrEqual(60);
   });
 });
